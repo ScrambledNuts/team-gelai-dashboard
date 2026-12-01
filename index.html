@@ -98,7 +98,7 @@
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Total Surveys</div>
         <div id="kpiTotalSurveys" class="mono text-2xl font-bold text-stone-900 mt-1.5">--</div>
-        <div id="kpiWeeklySplit" class="text-[11px] text-stone-600 mt-1">W1: -- • W2: -- • W3: -- • W4: --</div>
+        <div id="kpiWeeklySplit" class="text-[11px] text-stone-600 mt-1">No weekly data</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 col-span-2 sm:col-span-1 shadow-sm">
@@ -301,10 +301,7 @@
           ringingMissed: 0,
           teamCsat: 0,
           totalSurveys: 0,
-          w1Surveys: 0,
-          w2Surveys: 0,
-          w3Surveys: 0,
-          w4Surveys: 0,
+          weeklySurveys: [],
           total5Stars: 0,
           total4Stars: 0,
           total3Stars: 0,
@@ -627,50 +624,125 @@
       return matched;
     }
 
+    function detectCsatLayout(rows) {
+      let headerRowIdx = -1;
+      const weekCols = [];
+      let totalSurveysCol = -1;
+      let starStartCol = -1;
+      let avgCol = -1;
+
+      rows.forEach((cols, rIdx) => {
+        if (headerRowIdx !== -1 || !Array.isArray(cols)) return;
+        const firstCell = String(cols[0] || '').trim().toLowerCase();
+        if (firstCell !== 'agent') return;
+
+        headerRowIdx = rIdx;
+        cols.forEach((cell, cIdx) => {
+          const clean = String(cell || '').replace(/\s+/g, ' ').trim();
+          const lc = clean.toLowerCase();
+          const weekMatch = clean.match(/^week\s*(\d+)/i);
+          if (weekMatch) {
+            weekCols.push({
+              colIdx: cIdx,
+              weekNum: Number(weekMatch[1]),
+              label: `W${weekMatch[1]}`
+            });
+          } else if (lc === 'total surveys' || lc.startsWith('total surveys')) {
+            totalSurveysCol = cIdx;
+          } else if (starStartCol === -1 && (clean === '★' || clean === '1★' || clean === '1')) {
+            starStartCol = cIdx;
+          } else if (lc.includes('total average') || lc === 'average') {
+            avgCol = cIdx;
+          }
+        });
+      });
+
+      // Fallback if header row isn't explicitly found: scan from col 1 up to "Total Surveys"
+      if (headerRowIdx === -1) {
+        const sampleRow = rows.find(r => Array.isArray(r) && r.length >= 8) || [];
+        const totalIdx = sampleRow.findIndex(c => String(c || '').toLowerCase().includes('total surveys'));
+        const limit = totalIdx > 1 ? totalIdx : Math.min(sampleRow.length, 10);
+        for (let c = 1; c < limit; c++) {
+          weekCols.push({ colIdx: c, weekNum: c, label: `W${c}` });
+        }
+        totalSurveysCol = totalIdx > -1 ? totalIdx : limit;
+      }
+
+      if (starStartCol === -1 && totalSurveysCol > -1) {
+        // Skip blank separator column if present right after Total Surveys
+        const candidateStar = totalSurveysCol + 2;
+        if (rows.some(r => String(r[candidateStar] || '').trim().toLowerCase() === 'agent')) {
+          starStartCol = candidateStar + 1;
+        }
+      }
+
+      if (avgCol === -1 && starStartCol > -1) {
+        avgCol = starStartCol + 5;
+      }
+
+      return {
+        headerRowIdx,
+        weekCols,
+        totalSurveysCol,
+        starStartCol,
+        avgCol
+      };
+    }
+
     function parseCsatSummaryRows(rows, freshState, agentsMap) {
-      let w1Sum = 0;
-      let w2Sum = 0;
-      let w3Sum = 0;
-      let w4Sum = 0;
+      const layout = detectCsatLayout(rows);
+      const weekSums = layout.weekCols.map(w => ({
+        weekNum: w.weekNum,
+        label: w.label,
+        count: 0
+      }));
       let matchedCount = 0;
 
-      rows.forEach(cols => {
-        if (!cols || cols.length < 14) return;
-        const rawAgent = (cols[0] || '').trim();
+      rows.forEach((cols, rIdx) => {
+        if (!Array.isArray(cols) || cols.length === 0) return;
+        if (layout.headerRowIdx !== -1 && rIdx <= layout.headerRowIdx) return;
+
+        const rawAgent = String(cols[0] || '').trim();
         const lowerAgent = rawAgent.toLowerCase();
         if (
           !rawAgent ||
           lowerAgent === 'agent' ||
           lowerAgent.includes('gelai') ||
           lowerAgent.includes('csat summary') ||
-          lowerAgent.includes('total')
+          lowerAgent.includes('total') ||
+          lowerAgent.includes('average') ||
+          lowerAgent.includes('needed 5s')
         ) {
           return;
         }
 
         const agent = getOrCreateAgent(agentsMap, rawAgent);
-        const w1 = Math.round(parseNumber(cols[1]));
-        const w2 = Math.round(parseNumber(cols[2]));
-        const w3 = Math.round(parseNumber(cols[3]));
-        const w4 = Math.round(parseNumber(cols[4]));
-        const totalSurveys = Math.round(parseNumber(cols[5])) || (w1 + w2 + w3 + w4);
+        let rowWeekTotal = 0;
 
-        const s1 = Math.round(parseNumber(cols[8]));
-        const s2 = Math.round(parseNumber(cols[9]));
-        const s3 = Math.round(parseNumber(cols[10]));
-        const s4 = Math.round(parseNumber(cols[11]));
-        const s5 = Math.round(parseNumber(cols[12]));
-        const parsedAvg = parseFloat(String(cols[13] || '').trim());
+        layout.weekCols.forEach((wCol, idx) => {
+          const val = Math.round(parseNumber(cols[wCol.colIdx]));
+          rowWeekTotal += val;
+          if (weekSums[idx]) {
+            weekSums[idx].count += val;
+          }
+        });
+
+        const totalSurveys = layout.totalSurveysCol > -1 && cols[layout.totalSurveysCol] !== undefined && String(cols[layout.totalSurveysCol]).trim() !== ''
+          ? Math.round(parseNumber(cols[layout.totalSurveysCol]))
+          : rowWeekTotal;
+
+        const s1 = layout.starStartCol > -1 ? Math.round(parseNumber(cols[layout.starStartCol])) : 0;
+        const s2 = layout.starStartCol > -1 ? Math.round(parseNumber(cols[layout.starStartCol + 1])) : 0;
+        const s3 = layout.starStartCol > -1 ? Math.round(parseNumber(cols[layout.starStartCol + 2])) : 0;
+        const s4 = layout.starStartCol > -1 ? Math.round(parseNumber(cols[layout.starStartCol + 3])) : 0;
+        const s5 = layout.starStartCol > -1 ? Math.round(parseNumber(cols[layout.starStartCol + 4])) : 0;
+
+        const parsedAvg = layout.avgCol > -1 ? parseFloat(String(cols[layout.avgCol] || '').trim()) : NaN;
         const avg = !Number.isNaN(parsedAvg)
           ? parsedAvg
           : (totalSurveys > 0 ? (s1 + s2 * 2 + s3 * 3 + s4 * 4 + s5 * 5) / totalSurveys : 0);
 
         Object.assign(agent, { s1, s2, s3, s4, s5, surveys: totalSurveys, csatAvg: avg });
-
-        w1Sum += w1;
-        w2Sum += w2;
-        w3Sum += w3;
-        w4Sum += w4;
         matchedCount++;
       });
 
@@ -695,10 +767,7 @@
       Object.assign(freshState.teamMetrics, {
         totalSurveys: totSurveys,
         teamCsat: teamAvg,
-        w1Surveys: w1Sum,
-        w2Surveys: w2Sum,
-        w3Surveys: w3Sum,
-        w4Surveys: w4Sum,
+        weeklySurveys: weekSums,
         total1Stars: totals.s1,
         total2Stars: totals.s2,
         total3Stars: totals.s3,
@@ -828,7 +897,11 @@
       document.getElementById('kpiTeamCsat').textContent = m.teamCsat.toFixed(2);
       document.getElementById('kpiCsatStars').textContent = `${m.total5Stars}× 5★ • ${m.total4Stars}× 4★`;
       document.getElementById('kpiTotalSurveys').textContent = m.totalSurveys;
-      document.getElementById('kpiWeeklySplit').textContent = `W1: ${m.w1Surveys} • W2: ${m.w2Surveys} • W3: ${m.w3Surveys} • W4: ${m.w4Surveys}`;
+
+      const weeklyText = Array.isArray(m.weeklySurveys) && m.weeklySurveys.length > 0
+        ? m.weeklySurveys.map(w => `${w.label}: ${w.count}`).join(' • ')
+        : 'No weekly data';
+      document.getElementById('kpiWeeklySplit').textContent = weeklyText;
 
       const busyShort = m.busyTime.split(':').slice(0, 2).join(':');
       const offShort = m.notAvailTime.split(':').slice(0, 2).join(':');
