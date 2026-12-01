@@ -623,7 +623,7 @@
           errors.push('Aircall');
         }
 
-        // 2. Dynamic CSAT Data ('Summary - Gelai' tab) — supports W1..Wn including W5
+        // 2. Dynamic CSAT Data ('Summary - Gelai' tab) — handles multi-table layout & W1..Wn (including W5)
         if (csatResult.status === 'fulfilled') {
           try {
             const rows = parseCSV(csatResult.value);
@@ -631,7 +631,8 @@
             let totalSurveyIdx = -1;
             let starCols = {};
             let csatAvgIdx = -1;
-            let agentColIdx = 0;
+            let weekAgentIdx = -1;
+            let starAgentIdx = -1;
             let headerRowIdx = -1;
 
             for (let r = 0; r < rows.length; r++) {
@@ -641,7 +642,7 @@
 
               const foundWeeks = [];
               normalized.forEach((cell, idx) => {
-                const wMatch = cell.match(/^w\s*(\d+)$/i);
+                const wMatch = cell.match(/^w(?:eek)?\s*(\d+)/i);
                 if (wMatch) {
                   const num = Number(wMatch[1]);
                   foundWeeks.push({ label: `W${num}`, order: num, index: idx, sum: 0 });
@@ -649,53 +650,41 @@
               });
 
               const hasStarHeaders = lowerRow.some(c =>
-                c.includes('1★') || c.includes('5★') || c === '1 star' || c === '5 stars'
+                c === '★' || c === '★★★★★' || c.includes('1★') || c.includes('5★')
               );
 
-              if (foundWeeks.length >= 2 || hasStarHeaders) {
+              if (foundWeeks.length >= 1 || hasStarHeaders) {
                 headerRowIdx = r;
                 weekCols = foundWeeks.sort((a, b) => a.order - b.order);
 
+                const agentHeaderIndices = [];
+                normalized.forEach((cell, idx) => {
+                  if (cell.toLowerCase() === 'agent' || cell.toLowerCase() === 'agent name') {
+                    agentHeaderIndices.push(idx);
+                  }
+                });
+                if (agentHeaderIndices.length >= 1) weekAgentIdx = agentHeaderIndices[0];
+                if (agentHeaderIndices.length >= 2) starAgentIdx = agentHeaderIndices[1];
+
                 normalized.forEach((cell, idx) => {
                   const lc = cell.toLowerCase();
-                  if (idx === 0 && (lc === 'agent' || lc === 'agent name' || lc === '')) agentColIdx = idx;
-                  if (lc.includes('total surveys') || lc === 'surveys') totalSurveyIdx = idx;
-                  if (lc.includes('total average') || lc.includes('csat avg') || lc === 'average' || lc === 'avg') csatAvgIdx = idx;
-                  if (/^1\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('1★')) starCols[1] = idx;
-                  if (/^2\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('2★')) starCols[2] = idx;
-                  if (/^3\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('3★')) starCols[3] = idx;
-                  if (/^4\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('4★')) starCols[4] = idx;
-                  if (/^5\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('5★')) starCols[5] = idx;
-                });
-
-                if (!starCols[1] || !starCols[5]) {
-                  for (let c = 0; c < normalized.length - 4; c++) {
-                    if (
-                      /^1(\.0)?$/.test(normalized[c]) &&
-                      /^2(\.0)?$/.test(normalized[c + 1]) &&
-                      /^3(\.0)?$/.test(normalized[c + 2]) &&
-                      /^4(\.0)?$/.test(normalized[c + 3]) &&
-                      /^5(\.0)?$/.test(normalized[c + 4])
-                    ) {
-                      starCols = { 1: c, 2: c + 1, 3: c + 2, 4: c + 3, 5: c + 4 };
-                      if (csatAvgIdx === -1 && c + 5 < normalized.length) csatAvgIdx = c + 5;
-                      break;
+                  if (lc.includes('total surveys') || lc === 'surveys') {
+                    const maxWeekIdx = weekCols.length > 0 ? Math.max(...weekCols.map(w => w.index)) : 0;
+                    if (totalSurveyIdx === -1 || (idx > maxWeekIdx && idx < (starAgentIdx > 0 ? starAgentIdx : maxWeekIdx + 4))) {
+                      totalSurveyIdx = idx;
                     }
                   }
-                }
-                break;
-              }
-            }
+                  if (lc.includes('total average') || lc.includes('csat avg') || lc === 'average' || lc === 'avg') {
+                    if (csatAvgIdx === -1) csatAvgIdx = idx;
+                  }
+                  if (cell === '★' || lc === '1★' || lc === '1 star') starCols[1] = idx;
+                  else if (cell === '★★' || lc === '2★' || lc === '2 stars') starCols[2] = idx;
+                  else if (cell === '★★★' || lc === '3★' || lc === '3 stars') starCols[3] = idx;
+                  else if (cell === '★★★★' || lc === '4★' || lc === '4 stars') starCols[4] = idx;
+                  else if (cell === '★★★★★' || lc === '5★' || lc === '5 stars') starCols[5] = idx;
+                });
 
-            if (weekCols.length === 0 && rows.length > 0) {
-              const sampleRow = rows[headerRowIdx + 1] || rows[1] || [];
-              const scanLimit = totalSurveyIdx > 1 ? totalSurveyIdx : Math.min(sampleRow.length, 8);
-              for (let idx = 1; idx < scanLimit; idx++) {
-                const rawVal = String(sampleRow[idx] || '').trim();
-                if (rawVal !== '' && !Number.isNaN(Number(rawVal.replace(/,/g, '')))) {
-                  const wNum = weekCols.length + 1;
-                  weekCols.push({ label: `W${wNum}`, order: wNum, index: idx, sum: 0 });
-                }
+                break;
               }
             }
 
@@ -703,7 +692,10 @@
 
             for (let r = startRow; r < rows.length; r++) {
               const cols = rows[r] || [];
-              const rawAgent = String(cols[agentColIdx] || '').trim();
+
+              const weekAgentRaw = weekAgentIdx >= 0 ? String(cols[weekAgentIdx] || '').trim() : '';
+              const starAgentRaw = starAgentIdx >= 0 ? String(cols[starAgentIdx] || '').trim() : '';
+              const rawAgent = weekAgentRaw || starAgentRaw;
               const lowerAgent = rawAgent.toLowerCase();
 
               if (
@@ -711,6 +703,7 @@
                 lowerAgent === 'agent' ||
                 lowerAgent === 'agent name' ||
                 lowerAgent.includes('gelai') ||
+                lowerAgent.includes('phone') ||
                 lowerAgent.includes('csat summary') ||
                 lowerAgent.includes('total') ||
                 lowerAgent.includes('average')
@@ -734,12 +727,12 @@
               const s3 = starCols[3] !== undefined ? Math.round(parseNumber(cols[starCols[3]])) : 0;
               const s4 = starCols[4] !== undefined ? Math.round(parseNumber(cols[starCols[4]])) : 0;
               const s5 = starCols[5] !== undefined ? Math.round(parseNumber(cols[starCols[5]])) : 0;
+              const starCount = s1 + s2 + s3 + s4 + s5;
 
               const sheetTotalSurveys = totalSurveyIdx >= 0 ? Math.round(parseNumber(cols[totalSurveyIdx])) : 0;
-              const totalSurveys = sheetTotalSurveys > 0 ? sheetTotalSurveys : weekSum;
+              const totalSurveys = sheetTotalSurveys > 0 ? sheetTotalSurveys : (starCount > 0 ? starCount : weekSum);
 
               const rawAvg = csatAvgIdx >= 0 ? parseFloat(String(cols[csatAvgIdx] || '').replace('%', '').trim()) : NaN;
-              const starCount = s1 + s2 + s3 + s4 + s5;
               const avg = !Number.isNaN(rawAvg) && rawAvg > 0
                 ? rawAvg
                 : (starCount > 0 ? (s1 * 1 + s2 * 2 + s3 * 3 + s4 * 4 + s5 * 5) / starCount : 0);
