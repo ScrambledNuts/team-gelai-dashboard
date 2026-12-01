@@ -1,235 +1,137 @@
-// Immediately mark status once script loads so it never stays frozen on initial HTML text
-    (function setInitialSyncState() {
-      const statusEl = document.getElementById('syncStatusText');
-      if (statusEl) statusEl.textContent = 'Initializing live sheet sync...';
-    })();
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team Gelai Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f6f3; color: #33322e; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .creme-card { background: #ffffff; border: 1px solid #e6e4df; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); }
+    .kpi-creme { background: #fdfbf7; border: 1px solid #dedcd5; transition: all 0.15s ease; }
+    .kpi-creme:hover { border-color: #b5b2a6; transform: translateY(-1px); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f0eeeb; }
+    ::-webkit-scrollbar-thumb { background: #d1cfc7; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #b5b2a6; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: #525049; background-color: #eeebe5; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-stone-200 selection:text-stone-900">
 
-    let isSyncing = false;
-    let secondsRemaining = 300;
+  <!-- Top Command Header -->
+  <header class="sticky top-0 z-30 border-b border-stone-300 bg-[#fdfbf7]/95 backdrop-blur-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="h-10 w-10 rounded-xl bg-stone-800 text-stone-100 flex items-center justify-center shadow-sm">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-stone-900">Team Gelai Command Center</h1>
+            <span id="agentCountBadge" class="px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded-full bg-stone-200 text-stone-700 border border-stone-300">Phone Channel • 0 Agents</span>
+          </div>
+          <p class="text-xs text-stone-500 mt-0.5">Live BPO Telephony (<code class="text-stone-700">Summary</code>) &amp; CSAT Intelligence (<code class="text-stone-700">Summary - Gelai</code>)</p>
+        </div>
+      </div>
 
-    async function syncAllData() {
-      if (isSyncing) return;
-      isSyncing = true;
+      <!-- Sync Controls & 5-Min Countdown -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs shadow-sm">
+          <span id="syncDot" class="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="syncStatusText" class="text-stone-700 font-medium">Initializing live sheet sync...</span>
+          <span class="text-stone-300">|</span>
+          <span class="text-stone-500">Next refresh: <strong id="countdownTimer" class="mono text-stone-800">05:00</strong></span>
+        </div>
+        <button id="syncNowBtn" onclick="syncAllData()" class="px-3.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <svg id="syncIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          Sync Live Sheets
+        </button>
+      </div>
+    </div>
+  </header>
 
-      const dot = document.getElementById('syncDot');
-      const statusText = document.getElementById('syncStatusText');
-      const icon = document.getElementById('syncIcon');
-      const syncBtn = document.getElementById('syncNowBtn');
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
 
-      if (icon) icon.classList.add('animate-spin');
-      if (syncBtn) syncBtn.disabled = true;
-      if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse';
-      if (statusText) statusText.textContent = 'Syncing Summary & Summary - Gelai...';
+    <!-- Top Executive KPI Strip (7 Cards) -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5">
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Calls Handled</div>
+        <div id="kpiTotalCalls" class="mono text-2xl font-bold text-stone-900 mt-1.5">--</div>
+        <div id="kpiCallsSplit" class="text-[11px] text-stone-600 mt-1">-- In • -- Out</div>
+      </div>
 
-      let aircallMatched = 0;
-      let csatMatched = 0;
-      const errors = [];
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Inbound AHT</div>
+        <div id="kpiInboundAht" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 mt-1">Weighted Team Avg</div>
+      </div>
 
-      async function fetchSheetCsv(url) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        try {
-          const cacheBuster = `&_cb=${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-          const res = await fetch(`${url}${cacheBuster}`, {
-            cache: 'no-store',
-            signal: controller.signal
-          });
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          const text = await res.text();
-          const trimmed = text.trim();
-          if (!trimmed || /^<!doctype html>|^<html/i.test(trimmed.slice(0, 200))) {
-            throw new Error('Received HTML/login page instead of CSV (check sheet sharing)');
-          }
-          return trimmed;
-        } finally {
-          clearTimeout(timeoutId);
-        }
-      }
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Outbound AHT</div>
+        <div id="kpiOutboundAht" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 mt-1">Weighted Team Avg</div>
+      </div>
 
-      try {
-        const freshState = createEmptyState();
-        const agentsMap = new Map();
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Avg ACW</div>
+        <div id="kpiAvgAcw" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 mt-1">After-Call Wrap</div>
+      </div>
 
-        const [aircallResult, csatResult, dumpResult] = await Promise.allSettled([
-          fetchSheetCsv(AIRCALL_CSV_URL),
-          fetchSheetCsv(CSAT_CSV_URL),
-          fetchSheetCsv(DUMP_CSV_URL)
-        ]);
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Team CSAT</div>
+        <div id="kpiTeamCsat" class="mono text-2xl font-bold text-emerald-700 mt-1.5">--</div>
+        <div id="kpiCsatStars" class="text-[11px] text-stone-600 mt-1">--× 5★ • --× 4★</div>
+      </div>
 
-        // 1. Parse Aircall Data ('Summary' tab)
-        if (aircallResult.status === 'fulfilled') {
-          try {
-            const rows = parseCSV(aircallResult.value);
-            let foundHeader = false;
-            let hMap = {};
+      <div class="kpi-creme rounded-xl p-4 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Total Surveys</div>
+        <div id="kpiTotalSurveys" class="mono text-2xl font-bold text-stone-900 mt-1.5">--</div>
+        <div id="kpiWeeklySplit" class="text-[11px] text-stone-600 mt-1">W1: -- • W2: -- • W3: --</div>
+      </div>
 
-            rows.forEach((cols, rowIdx) => {
-              const rowStr = cols.join(' ').toLowerCase();
+      <div class="kpi-creme rounded-xl p-4 col-span-2 sm:col-span-1 shadow-sm">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Available Time</div>
+        <div id="kpiAvailTime" class="mono text-xl sm:text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
+        <div id="kpiBusyNotAvail" class="text-[11px] text-stone-600 mt-1">Busy: -- • Off: --</div>
+      </div>
+    </section>
 
-              if (rowStr.includes('team available time') && rows[rowIdx + 1]) {
-                const valRow = rows[rowIdx + 1];
-                if (valRow[0] && valRow[0].includes(':')) freshState.teamMetrics.availTime = valRow[0].trim();
-                if (valRow[1] && valRow[1].includes(':')) freshState.teamMetrics.busyTime = valRow[1].trim();
-                if (valRow[2] && valRow[2].includes(':')) freshState.teamMetrics.notAvailTime = valRow[2].trim();
-                return;
-              }
+    <!-- Visual Analytics Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Chart 1: Call Volume by Agent -->
+      <div class="creme-card rounded-xl p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-stone-900">Call Volume Distribution</h2>
+            <p class="text-xs text-stone-500">Answered Inbound vs. Connected Outbound</p>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 text-stone-700">Aircall Summary</span>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="volumeChart"></canvas>
+        </div>
+      </div>
 
-              if (rowStr.includes('agent name') && (rowStr.includes('answered inbound') || rowStr.includes('inbound aht'))) {
-                hMap = {};
-                cols.forEach((c, idx) => {
-                  const lc = c.trim().toLowerCase();
-                  if (lc === 'agent name' || lc === 'user' || lc === 'agent') hMap.name = idx;
-                  if (lc.includes('answered inbound')) hMap.inbound = idx;
-                  if (lc.includes('connected outbound')) hMap.outbound = idx;
-                  if (lc.includes('total calls handled')) hMap.total = idx;
-                  if (lc.includes('inbound aht') || lc.includes('avg inbound in-call') || lc.includes('avg in call time (inbound)')) hMap.inAht = idx;
-                  if (lc.includes('outbound aht') || lc.includes('avg outbound in-call') || lc.includes('avg in call time (outbound)')) hMap.outAht = idx;
-                  if (lc.includes('avg acw') || lc.includes('avg after call work')) hMap.acw = idx;
-                  if (lc.includes('total inbound time') || lc === 'inbound in-call time') hMap.totalInTime = idx;
-                  if (lc.includes('total outbound time') || lc === 'outbound in-call time') hMap.totalOutTime = idx;
-                  if (lc.includes('total acw time') || lc === 'after call work time') hMap.totalAcwTime = idx;
-                  if (lc.includes('ringing picked up') || lc === 'picked up') hMap.pickedUp = idx;
-                  if (lc.includes('ringing missed') || lc === 'not picked up') hMap.missed = idx;
-                });
-                foundHeader = true;
-                return;
-              }
-
-              if (foundHeader && cols.length >= 2) {
-                const rawName = (cols[hMap.name !== undefined ? hMap.name : 0] || '').trim();
-                if (!rawName || rawName.toLowerCase().includes('total') || rawName.toLowerCase().includes('team')) return;
-
-                const agentObj = getOrCreateAgent(agentsMap, rawName);
-                if (hMap.inbound !== undefined && cols[hMap.inbound] !== '') agentObj.inbound = Math.round(parseNumber(cols[hMap.inbound]));
-                if (hMap.outbound !== undefined && cols[hMap.outbound] !== '') agentObj.outbound = Math.round(parseNumber(cols[hMap.outbound]));
-                if (hMap.total !== undefined && cols[hMap.total] !== '') agentObj.totalCalls = Math.round(parseNumber(cols[hMap.total])) || (agentObj.inbound + agentObj.outbound);
-                if (hMap.inAht !== undefined && cols[hMap.inAht]) agentObj.inAht = cols[hMap.inAht].trim();
-                if (hMap.outAht !== undefined && cols[hMap.outAht]) agentObj.outAht = cols[hMap.outAht].trim();
-                if (hMap.acw !== undefined && cols[hMap.acw]) agentObj.acw = cols[hMap.acw].trim();
-                if (hMap.totalInTime !== undefined && cols[hMap.totalInTime]) agentObj.totalInTime = cols[hMap.totalInTime].trim();
-                if (hMap.totalOutTime !== undefined && cols[hMap.totalOutTime]) agentObj.totalOutTime = cols[hMap.totalOutTime].trim();
-                if (hMap.totalAcwTime !== undefined && cols[hMap.totalAcwTime]) agentObj.totalAcwTime = cols[hMap.totalAcwTime].trim();
-                if (hMap.pickedUp !== undefined && cols[hMap.pickedUp] !== '') agentObj.pickedUp = Math.round(parseNumber(cols[hMap.pickedUp]));
-                if (hMap.missed !== undefined && cols[hMap.missed] !== '') agentObj.missed = Math.round(parseNumber(cols[hMap.missed]));
-                aircallMatched++;
-              }
-            });
-          } catch (e) {
-            console.warn('Aircall parse error:', e);
-            errors.push('Aircall');
-          }
-        } else {
-          console.warn('Aircall fetch failed:', aircallResult.reason);
-          errors.push('Aircall');
-        }
-
-        // 2. Dynamic CSAT Data ('Summary - Gelai' tab) — supports W1..Wn including W5
-        if (csatResult.status === 'fulfilled') {
-          try {
-            const rows = parseCSV(csatResult.value);
-            let weekCols = [];
-            let totalSurveyIdx = -1;
-            let starCols = {};
-            let csatAvgIdx = -1;
-            let agentColIdx = 0;
-            let headerRowIdx = -1;
-
-            for (let r = 0; r < rows.length; r++) {
-              const cols = rows[r] || [];
-              const normalized = cols.map(c => String(c || '').trim());
-              const lowerRow = normalized.map(c => c.toLowerCase());
-
-              const foundWeeks = [];
-              normalized.forEach((cell, idx) => {
-                const wMatch = cell.match(/^w\s*(\d+)$/i);
-                if (wMatch) {
-                  const num = Number(wMatch[1]);
-                  foundWeeks.push({ label: `W${num}`, order: num, index: idx, sum: 0 });
-                }
-              });
-
-              const hasStarHeaders = lowerRow.some(c =>
-                c.includes('1★') || c.includes('5★') || c === '1 star' || c === '5 stars'
-              );
-
-              if (foundWeeks.length >= 2 || hasStarHeaders) {
-                headerRowIdx = r;
-                weekCols = foundWeeks.sort((a, b) => a.order - b.order);
-
-                normalized.forEach((cell, idx) => {
-                  const lc = cell.toLowerCase();
-                  if (idx === 0 && (lc === 'agent' || lc === 'agent name' || lc === '')) agentColIdx = idx;
-                  if (lc.includes('total surveys') || lc === 'surveys') totalSurveyIdx = idx;
-                  if (lc.includes('total average') || lc.includes('csat avg') || lc === 'average' || lc === 'avg') csatAvgIdx = idx;
-                  if (/^1\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('1★')) starCols[1] = idx;
-                  if (/^2\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('2★')) starCols[2] = idx;
-                  if (/^3\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('3★')) starCols[3] = idx;
-                  if (/^4\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('4★')) starCols[4] = idx;
-                  if (/^5\s*(★|star|stars)?$/i.test(cell) || lc.startsWith('5★')) starCols[5] = idx;
-                });
-
-                if (!starCols[1] || !starCols[5]) {
-                  for (let c = 0; c < normalized.length - 4; c++) {
-                    if (
-                      /^1(\.0)?$/.test(normalized[c]) &&
-                      /^2(\.0)?$/.test(normalized[c + 1]) && /^3(\.0)?$/.test(normalized[c + 2]) &&
-                      /^4(\.0)?$/.test(normalized[c + 3]) && /^5(\.0)?$/.test(normalized[c + 4])
-                    ) {
-                      starCols = { 1: c, 2: c + 1, 3: c + 2, 4: c + 3, 5: c + 4 };
-                      if (csatAvgIdx === -1 && c + 5 < normalized.length) csatAvgIdx = c + 5;
-                      break;
-                    }
-                  }
-                }
-                break;
-              }
-            }
-
-            if (weekCols.length === 0 && rows.length > 0) {
-              const sampleRow = rows[headerRowIdx + 1] || rows[1] || [];
-              const scanLimit = totalSurveyIdx > 1 ? totalSurveyIdx : Math.min(sampleRow.length, 8);
-              for (let idx = 1; idx < scanLimit; idx++) {
-                const rawVal = String(sampleRow[idx] || '').trim();
-                if (rawVal !== '' && !Number.isNaN(Number(rawVal.replace(/,/g, '')))) {
-                  const wNum = weekCols.length + 1;
-                  weekCols.push({ label: `W${wNum}`, order: wNum, index: idx, sum: 0 });
-                }
-              }
-            }
-
-            const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 1;
-
-            for (let r = startRow; r < rows.length; r++) {
-              const cols = rows[r] || [];
-              const rawAgent = String(cols[agentColIdx] || '').trim();
-              const lowerAgent = rawAgent.toLowerCase();
-
-              if (
-                !rawAgent ||
-                lowerAgent === 'agent' ||
-                lowerAgent === 'agent name' ||
-                lowerAgent.includes('gelai') ||
-                lowerAgent.includes('csat summary') ||
-                lowerAgent.includes('total') ||
-                lowerAgent.includes('average')
-              ) {
-                continue;
-              }
-
-              const agentObj = getOrCreateAgent(agentsMap, rawAgent);
-              agentObj.weeks = {};
-
-              let weekSum = 0;
-              weekCols.forEach(w => {
-                const val = Math.round(parseNumber(cols[w.index]));
-                agentObj.weeks[w.label] = val;
-                w.sum += val;
-                weekSum += val;
-              });
-
-              const s1 = starCols[1] !== undefined ? Math.round(parseNumber(cols[starCols[1]])) : 0;
-              const s2 = starCols[2] !== undefined ? Math.round(parseNumber(cols[starCols[2]])) : 0;
-              const s3 = starCols[3] !== undefined ? Math.round(parseNumber(cols[starCols[3]])) : 0;
-              const s4 = starCols
+      <!-- Chart 2: Handle Time Comparison -->
+      <div class="creme-card rounded-xl p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-stone-900">AHT &amp; ACW Comparison (Minutes)</h2>
+            <p class="text-xs text-stone-500">Inbound AHT, Outbound AHT &amp; Avg ACW</p>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 text-stone-700">Efficiency</span>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="ahtChart"></canvas>
