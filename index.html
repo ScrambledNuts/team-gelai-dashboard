@@ -5,164 +5,101 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Team Gelai Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg-page: #f7f6f3;
-      --text-main: #33322e;
-      --header-bg: rgba(253, 251, 247, 0.95);
-      --card-bg: #ffffff;
-      --card-border: #e6e4df;
-      --kpi-bg: #fdfbf7;
-      --kpi-border: #dedcd5;
-      --kpi-hover: #b5b2a6;
-      --scroll-track: #f0eeeb;
-      --scroll-thumb: #d1cfc7;
-      --scroll-thumb-hover: #b5b2a6;
-      --th-hover-bg: #eeebe5;
-      --th-hover-text: #525049;
-      --verbatim-bg: #faf9f6;
-    }
-
-    html.dark {
-      --bg-page: #121210;
-      --text-main: #e7e5e0;
-      --header-bg: rgba(24, 24, 21, 0.95);
-      --card-bg: #1c1c18;
-      --card-border: #2e2d27;
-      --kpi-bg: #22211c;
-      --kpi-border: #34332c;
-      --kpi-hover: #6e6a5c;
-      --scroll-track: #1b1a16;
-      --scroll-thumb: #3b3932;
-      --scroll-thumb-hover: #545147;
-      --th-hover-bg: #2c2b25;
-      --th-hover-text: #f5f5f4;
-      --verbatim-bg: #161613;
-    }
-
-    body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: var(--bg-page);
-      color: var(--text-main);
-      transition: background-color 0.2s ease, color 0.2s ease;
-    }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f6f3; color: #33322e; }
+    .dark body, body.dark-mode { background-color: #12110f; color: #e7e5e4; }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .creme-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      transition: background-color 0.2s ease, border-color 0.2s ease;
-    }
-    .kpi-creme {
-      background: var(--kpi-bg);
-      border: 1px solid var(--kpi-border);
-      transition: all 0.15s ease;
-    }
-    .kpi-creme:hover {
-      border-color: var(--kpi-hover);
-      transform: translateY(-1px);
-    }
-    .top-header {
-      background-color: var(--header-bg);
-    }
-    .verbatim-container {
-      background-color: var(--verbatim-bg);
-    }
+    .creme-card { background: #ffffff; border: 1px solid #e6e4df; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); }
+    .dark .creme-card { background: #1c1a17; border-color: #2e2b26; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+    .kpi-creme { background: #fdfbf7; border: 1px solid #dedcd5; transition: all 0.15s ease; }
+    .dark .kpi-creme { background: #211f1b; border-color: #33302a; }
+    .kpi-creme:hover { border-color: #b5b2a6; transform: translateY(-1px); }
+    .dark .kpi-creme:hover { border-color: #57534e; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: var(--scroll-track); }
-    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+    ::-webkit-scrollbar-track { background: #f0eeeb; }
+    .dark ::-webkit-scrollbar-track { background: #181614; }
+    ::-webkit-scrollbar-thumb { background: #d1cfc7; border-radius: 4px; }
+    .dark ::-webkit-scrollbar-thumb { background: #3f3b36; }
+    ::-webkit-scrollbar-thumb:hover { background: #b5b2a6; }
+    .dark ::-webkit-scrollbar-thumb:hover { background: #57534e; }
     th.sortable { cursor: pointer; user-select: none; }
-    th.sortable:hover { color: var(--th-hover-text); background-color: var(--th-hover-bg); }
-
-    html.dark .border-stone-300 { border-color: #38362e; }
-    html.dark .border-stone-200 { border-color: #2b2a24; }
-    html.dark .divide-stone-200 > :not([hidden]) ~ :not([hidden]) { border-color: #2b2a24; }
-    html.dark .bg-white { background-color: #23221d; }
-    html.dark .bg-stone-50 { background-color: #201f1a; }
-    html.dark .bg-stone-100 { background-color: #26251f; }
-    html.dark .bg-stone-200 { background-color: #302e26; }
-    html.dark .bg-stone-800 { background-color: #e7e5e0; }
-    html.dark .text-stone-900 { color: #f5f5f4; }
-    html.dark .text-stone-800 { color: #e7e5e0; }
-    html.dark .text-stone-700 { color: #d6d3d1; }
-    html.dark .text-stone-600 { color: #a8a29e; }
-    html.dark .text-stone-500 { color: #8c867e; }
-    html.dark .text-stone-400 { color: #78716c; }
-    html.dark .text-stone-100 { color: #181815; }
-    html.dark .hover\:bg-stone-700:hover { background-color: #d6d3d1; }
-    html.dark .hover\:bg-stone-100:hover { background-color: #2e2c24; }
-    html.dark .hover\:bg-stone-50:hover { background-color: #26251f; }
-    html.dark .text-emerald-700 { color: #34d399; }
-    html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
-    html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.18); }
-    html.dark .text-emerald-800 { color: #6ee7b7; }
-    html.dark .border-emerald-200 { border-color: rgba(52, 211, 153, 0.25); }
-    html.dark .border-emerald-300 { border-color: rgba(52, 211, 153, 0.35); }
-    html.dark .text-teal-700 { color: #2dd4bf; }
-    html.dark .bg-teal-50 { background-color: rgba(20, 184, 166, 0.12); }
-    html.dark .border-teal-200 { border-color: rgba(45, 212, 191, 0.25); }
-    html.dark .text-amber-700 { color: #fbbf24; }
-    html.dark .text-amber-600 { color: #f59e0b; }
-    html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.12); }
-    html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.18); }
-    html.dark .text-amber-800 { color: #fcd34d; }
-    html.dark .border-amber-200 { border-color: rgba(251, 191, 36, 0.25); }
-    html.dark .border-amber-300 { border-color: rgba(251, 191, 36, 0.35); }
-    html.dark .text-sky-700 { color: #38bdf8; }
-    html.dark .text-orange-700 { color: #fb923c; }
-    html.dark .text-rose-700 { color: #fb7185; }
-    html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.18); }
-    html.dark .text-rose-800 { color: #fda4af; }
-    html.dark .border-rose-300 { border-color: rgba(251, 113, 133, 0.35); }
+    th.sortable:hover { color: #525049; background-color: #eeebe5; }
+    .dark th.sortable:hover { color: #f5f5f4; background-color: #292622; }
   </style>
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('gelai_theme');
+      if (savedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
 </head>
-<body class="min-h-screen antialiased selection:bg-stone-200 selection:text-stone-900">
+<body class="min-h-screen antialiased selection:bg-stone-200 selection:text-stone-900 dark:bg-[#12110f] dark:text-stone-100 dark:selection:bg-stone-700 dark:selection:text-stone-100">
 
   <!-- Top Command Header -->
-  <header class="top-header sticky top-0 z-30 border-b border-stone-300 backdrop-blur-md">
+  <header class="sticky top-0 z-30 border-b border-stone-300 dark:border-stone-800 bg-[#fdfbf7]/95 dark:bg-[#191714]/95 backdrop-blur-md">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
-        <div class="h-10 w-10 rounded-xl bg-stone-800 text-stone-100 flex items-center justify-center shadow-sm">
+        <div class="h-10 w-10 rounded-xl bg-stone-800 dark:bg-stone-200 text-stone-100 dark:text-stone-900 flex items-center justify-center shadow-sm">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
           </svg>
         </div>
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-stone-900">Team Gelai Command Center</h1>
-            <span id="agentCountBadge" class="px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded-full bg-stone-200 text-stone-700 border border-stone-300">Phone Channel • 0 Agents</span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">Team Gelai Command Center</h1>
+            <span id="agentCountBadge" class="px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider rounded-full bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700">Phone Channel • 0 Agents</span>
           </div>
-          <p class="text-xs text-stone-500 mt-0.5">Live BPO Telephony (<code class="text-stone-700">Summary</code>) &amp; CSAT Intelligence (<code class="text-stone-700">Summary - Gelai</code>)</p>
+          <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Live BPO Telephony (<code class="text-stone-700 dark:text-stone-300">Summary</code>) &amp; CSAT Intelligence (<code class="text-stone-700 dark:text-stone-300">Summary - Gelai</code>)</p>
         </div>
       </div>
 
-      <!-- Sync Controls & 5-Min Countdown -->
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs shadow-sm">
+      <!-- Sync Controls, DA Tracker & Dark Mode Toggle -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs shadow-sm">
           <span id="syncDot" class="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-          <span id="syncStatusText" class="text-stone-700 font-medium">Connecting to Google Sheets...</span>
-          <span class="text-stone-300">|</span>
-          <span class="text-stone-500">Next refresh: <strong id="countdownTimer" class="mono text-stone-800">05:00</strong></span>
+          <span id="syncStatusText" class="text-stone-700 dark:text-stone-200 font-medium">Connecting to Google Sheets...</span>
+          <span class="text-stone-300 dark:text-stone-700">|</span>
+          <span class="text-stone-500 dark:text-stone-400">Next refresh: <strong id="countdownTimer" class="mono text-stone-800 dark:text-stone-200">05:00</strong></span>
         </div>
-        <button id="syncNowBtn" onclick="syncAllData()" class="px-3.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+
+        <a id="daTrackerBtn"
+           href="https://script.google.com/macros/s/AKfycbz4-w724CTp8L3LTahVie1Dx5vnyTAd49cHA7Hlficc4Qe-QemswLJLaeakPnWeOk-_/exec"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="px-3.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+          </svg>
+          DA Tracker
+        </a>
+
+        <button id="darkModeBtn" type="button" onclick="toggleDarkMode()" aria-label="Toggle dark mode"
+          class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 dark:bg-stone-900 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-300 dark:border-stone-700 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <svg id="sunIcon" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <svg id="moonIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+          <span id="darkModeLabel">Dark Mode</span>
+        </button>
+
+        <button id="syncNowBtn" type="button" onclick="syncAllData()" class="px-3.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-white text-stone-100 dark:text-stone-900 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
           <svg id="syncIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
           </svg>
           Sync Live Sheets
-        </button>
-        <button type="button" onclick="window.location.href='https://script.google.com/macros/s/AKfycbz4-w724CTp8L3LTahVie1Dx5vnyTAd49cHA7Hlficc4Qe-QemswLJLaeakPnWeOk-_/exec'" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
-          Gelai DA tracker
-        </button>
-        <button id="themeToggleBtn" type="button" onclick="toggleTheme()" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
-          <svg id="themeIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
-          </svg>
-          <span id="themeToggleLabel">Dark Mode</span>
         </button>
       </div>
     </div>
@@ -173,45 +110,45 @@
     <!-- Top Executive KPI Strip (7 Cards) -->
     <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5">
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Calls Handled</div>
-        <div id="kpiTotalCalls" class="mono text-2xl font-bold text-stone-900 mt-1.5">--</div>
-        <div id="kpiCallsSplit" class="text-[11px] text-stone-600 mt-1">-- In • -- Out</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Calls Handled</div>
+        <div id="kpiTotalCalls" class="mono text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--</div>
+        <div id="kpiCallsSplit" class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">-- In • -- Out</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Inbound AHT</div>
-        <div id="kpiInboundAht" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
-        <div class="text-[11px] text-stone-600 mt-1">Weighted Team Avg</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Inbound AHT</div>
+        <div id="kpiInboundAht" class="mono text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">Weighted Team Avg</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Outbound AHT</div>
-        <div id="kpiOutboundAht" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
-        <div class="text-[11px] text-stone-600 mt-1">Weighted Team Avg</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Outbound AHT</div>
+        <div id="kpiOutboundAht" class="mono text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">Weighted Team Avg</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Avg ACW</div>
-        <div id="kpiAvgAcw" class="mono text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
-        <div class="text-[11px] text-stone-600 mt-1">After-Call Wrap</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Avg ACW</div>
+        <div id="kpiAvgAcw" class="mono text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--:--:--</div>
+        <div class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">After-Call Wrap</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Team CSAT</div>
-        <div id="kpiTeamCsat" class="mono text-2xl font-bold text-emerald-700 mt-1.5">--</div>
-        <div id="kpiCsatStars" class="text-[11px] text-stone-600 mt-1">--× 5★ • --× 4★</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Team CSAT</div>
+        <div id="kpiTeamCsat" class="mono text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1.5">--</div>
+        <div id="kpiCsatStars" class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">--× 5★ • --× 4★</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Total Surveys</div>
-        <div id="kpiTotalSurveys" class="mono text-2xl font-bold text-stone-900 mt-1.5">--</div>
-        <div id="kpiWeeklySplit" class="text-[11px] text-stone-600 mt-1">W1: -- • W2: -- • W3: --</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Total Surveys</div>
+        <div id="kpiTotalSurveys" class="mono text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--</div>
+        <div id="kpiWeeklySplit" class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">W1: -- • W2: -- • W3: --</div>
       </div>
 
       <div class="kpi-creme rounded-xl p-4 col-span-2 sm:col-span-1 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Available Time</div>
-        <div id="kpiAvailTime" class="mono text-xl sm:text-2xl font-bold text-stone-900 mt-1.5">--:--:--</div>
-        <div id="kpiBusyNotAvail" class="text-[11px] text-stone-600 mt-1">Busy: -- • Off: --</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Available Time</div>
+        <div id="kpiAvailTime" class="mono text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1.5">--:--:--</div>
+        <div id="kpiBusyNotAvail" class="text-[11px] text-stone-600 dark:text-stone-400 mt-1">Busy: -- • Off: --</div>
       </div>
     </section>
 
@@ -221,10 +158,10 @@
       <div class="creme-card rounded-xl p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h2 class="text-sm font-bold text-stone-900">Call Volume Distribution</h2>
-            <p class="text-xs text-stone-500">Answered Inbound vs. Connected Outbound</p>
+            <h2 class="text-sm font-bold text-stone-900 dark:text-stone-100">Call Volume Distribution</h2>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Answered Inbound vs. Connected Outbound</p>
           </div>
-          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 text-stone-700">Aircall Summary</span>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300">Aircall Summary</span>
         </div>
         <div class="relative h-64 w-full">
           <canvas id="volumeChart"></canvas>
@@ -235,10 +172,10 @@
       <div class="creme-card rounded-xl p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h2 class="text-sm font-bold text-stone-900">AHT &amp; ACW Comparison (Minutes)</h2>
-            <p class="text-xs text-stone-500">Inbound AHT, Outbound AHT &amp; Avg ACW</p>
+            <h2 class="text-sm font-bold text-stone-900 dark:text-stone-100">AHT &amp; ACW Comparison (Minutes)</h2>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Inbound AHT, Outbound AHT &amp; Avg ACW</p>
           </div>
-          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 text-stone-700">Efficiency</span>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300">Efficiency</span>
         </div>
         <div class="relative h-64 w-full">
           <canvas id="ahtChart"></canvas>
@@ -249,10 +186,10 @@
       <div class="creme-card rounded-xl p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h2 class="text-sm font-bold text-stone-900">CSAT Rating Distribution</h2>
-            <p id="csatChartSubtitle" class="text-xs text-stone-500">5-Star vs. 4-Star Survey Counts (Total: 0)</p>
+            <h2 class="text-sm font-bold text-stone-900 dark:text-stone-100">CSAT Rating Distribution</h2>
+            <p id="csatChartSubtitle" class="text-xs text-stone-500 dark:text-stone-400">5-Star vs. 4-Star Survey Counts (Total: 0)</p>
           </div>
-          <span id="csatChartBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">0.00 Avg</span>
+          <span id="csatChartBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">0.00 Avg</span>
         </div>
         <div class="relative h-64 w-full">
           <canvas id="csatChart"></canvas>
@@ -262,16 +199,16 @@
 
     <!-- Consolidated Agent Performance & CSAT Scorecard Table -->
     <section class="creme-card rounded-xl overflow-hidden shadow-sm">
-      <div class="p-5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-4">
+      <div class="p-5 border-b border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-base font-bold text-stone-900">Consolidated Agent Performance &amp; CSAT Scorecard</h2>
-          <p id="scorecardSubtitle" class="text-xs text-stone-500 mt-0.5">Unified Aircall telephony metrics and live-synced CSAT survey ratings across all Team Gelai agents</p>
+          <h2 class="text-base font-bold text-stone-900 dark:text-stone-100">Consolidated Agent Performance &amp; CSAT Scorecard</h2>
+          <p id="scorecardSubtitle" class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Unified Aircall telephony metrics and live-synced CSAT survey ratings across all Team Gelai agents</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <input id="agentSearch" type="text" placeholder="Filter agent or pod..." oninput="renderTable()"
-            class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-600 shadow-sm" />
+            class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:border-stone-600 dark:focus:border-stone-400 shadow-sm" />
           <select id="podFilter" onchange="renderTable()"
-            class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs text-stone-800 focus:outline-none focus:border-stone-600 shadow-sm">
+            class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-600 dark:focus:border-stone-400 shadow-sm">
             <option value="ALL">All Pods (0)</option>
           </select>
         </div>
@@ -280,7 +217,7 @@
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
-            <tr class="bg-stone-100 text-stone-700 border-b border-stone-200 uppercase tracking-wider text-[11px]">
+            <tr class="bg-stone-100 dark:bg-stone-900/90 text-stone-700 dark:text-stone-300 border-b border-stone-200 dark:border-stone-800 uppercase tracking-wider text-[11px]">
               <th class="py-3 px-4 sortable" onclick="sortBy('name')">Agent Name ↕</th>
               <th class="py-3 px-3 text-right sortable" onclick="sortBy('inbound')">Inbound ↕</th>
               <th class="py-3 px-3 text-right sortable" onclick="sortBy('outbound')">Outbound ↕</th>
@@ -288,7 +225,7 @@
               <th class="py-3 px-3 text-right sortable" onclick="sortBy('inAhtSec')">Inbound AHT ↕</th>
               <th class="py-3 px-3 text-right sortable" onclick="sortBy('outAhtSec')">Outbound AHT ↕</th>
               <th class="py-3 px-3 text-right sortable" onclick="sortBy('acwSec')">Avg ACW ↕</th>
-              <th class="py-3 px-2 text-center border-l border-stone-200">★</th>
+              <th class="py-3 px-2 text-center border-l border-stone-200 dark:border-stone-800">★</th>
               <th class="py-3 px-2 text-center">★★</th>
               <th class="py-3 px-2 text-center">★★★</th>
               <th class="py-3 px-2 text-center">★★★★</th>
@@ -297,8 +234,8 @@
               <th class="py-3 px-4 text-right sortable" onclick="sortBy('csatAvg')">CSAT Avg ↕</th>
             </tr>
           </thead>
-          <tbody id="scorecardBody" class="divide-y divide-stone-200"></tbody>
-          <tfoot id="scorecardFoot" class="bg-stone-100 font-bold text-stone-900 border-t-2 border-stone-300"></tfoot>
+          <tbody id="scorecardBody" class="divide-y divide-stone-200 dark:divide-stone-800"></tbody>
+          <tfoot id="scorecardFoot" class="bg-stone-100 dark:bg-stone-900/90 font-bold text-stone-900 dark:text-stone-100 border-t-2 border-stone-300 dark:border-stone-700"></tfoot>
         </table>
       </div>
     </section>
@@ -306,102 +243,89 @@
     <!-- Bottom Row: Workforce Breakdown -->
     <section class="creme-card rounded-xl p-5 space-y-4 shadow-sm">
       <div>
-        <h2 class="text-sm font-bold text-stone-900">Team Workforce &amp; Ringing Health</h2>
-        <p class="text-xs text-stone-500">Aggregated Aircall availability &amp; answer efficiency from <code class="text-stone-700">Summary</code></p>
+        <h2 class="text-sm font-bold text-stone-900 dark:text-stone-100">Team Workforce &amp; Ringing Health</h2>
+        <p class="text-xs text-stone-500 dark:text-stone-400">Aggregated Aircall availability &amp; answer efficiency from <code class="text-stone-700 dark:text-stone-300">Summary</code></p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div class="p-3 rounded-lg bg-stone-50 border border-stone-200 flex items-center justify-between">
-          <span class="text-stone-600">Available Time</span>
-          <span id="wfAvail" class="mono font-bold text-emerald-700">--:--:-- (0.0%)</span>
+        <div class="p-3 rounded-lg bg-stone-50 dark:bg-stone-900/70 border border-stone-200 dark:border-stone-800 flex items-center justify-between">
+          <span class="text-stone-600 dark:text-stone-400">Available Time</span>
+          <span id="wfAvail" class="mono font-bold text-emerald-700 dark:text-emerald-400">--:--:-- (0.0%)</span>
         </div>
-        <div class="p-3 rounded-lg bg-stone-50 border border-stone-200 flex items-center justify-between">
-          <span class="text-stone-600">Busy / In-Call Time</span>
-          <span id="wfBusy" class="mono font-bold text-sky-700">--:--:-- (0.0%)</span>
+        <div class="p-3 rounded-lg bg-stone-50 dark:bg-stone-900/70 border border-stone-200 dark:border-stone-800 flex items-center justify-between">
+          <span class="text-stone-600 dark:text-stone-400">Busy / In-Call Time</span>
+          <span id="wfBusy" class="mono font-bold text-sky-700 dark:text-sky-400">--:--:-- (0.0%)</span>
         </div>
-        <div class="p-3 rounded-lg bg-stone-50 border border-stone-200 flex items-center justify-between">
-          <span class="text-stone-600">Not Available (Lunch/Training/DND)</span>
-          <span id="wfNotAvail" class="mono font-bold text-amber-700">--:--:-- (0.0%)</span>
+        <div class="p-3 rounded-lg bg-stone-50 dark:bg-stone-900/70 border border-stone-200 dark:border-stone-800 flex items-center justify-between">
+          <span class="text-stone-600 dark:text-stone-400">Not Available (Lunch/Training/DND)</span>
+          <span id="wfNotAvail" class="mono font-bold text-amber-700 dark:text-amber-400">--:--:-- (0.0%)</span>
         </div>
-        <div class="p-3 rounded-lg bg-stone-50 border border-stone-200 flex items-center justify-between">
-          <span class="text-stone-600">Inbound Answer Rate</span>
-          <span id="wfAnswerRate" class="mono font-bold text-stone-900">0.0% (0 / 0 Rings)</span>
+        <div class="p-3 rounded-lg bg-stone-50 dark:bg-stone-900/70 border border-stone-200 dark:border-stone-800 flex items-center justify-between">
+          <span class="text-stone-600 dark:text-stone-400">Inbound Answer Rate</span>
+          <span id="wfAnswerRate" class="mono font-bold text-stone-900 dark:text-stone-100">0.0% (0 / 0 Rings)</span>
         </div>
       </div>
     </section>
 
     <!-- Bottom Row: Live CSAT Verbatim Feed ('DUMP HERE' tab) -->
     <section class="creme-card rounded-xl overflow-hidden shadow-sm">
-      <div class="p-5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-4">
+      <div class="p-5 border-b border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2.5">
-            <h2 class="text-base font-bold text-stone-900">Team Gelai CSAT Verbatim Feed</h2>
-            <span id="verbatimCountBadge" class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-stone-200 text-stone-700 border border-stone-300">0 Comments</span>
+            <h2 class="text-base font-bold text-stone-900 dark:text-stone-100">Team Gelai CSAT Verbatim Feed</h2>
+            <span id="verbatimCountBadge" class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700">0 Comments</span>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <input id="verbatimSearch" type="text" placeholder="Search comment, customer, or agent..." oninput="renderVerbatims()"
-            class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-600 shadow-sm w-56" />
+            class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:border-stone-600 dark:focus:border-stone-400 shadow-sm w-56" />
           <select id="verbatimAgentFilter" onchange="renderVerbatims()"
-            class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs text-stone-800 focus:outline-none focus:border-stone-600 shadow-sm">
+            class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-600 dark:focus:border-stone-400 shadow-sm">
             <option value="ALL">All Team Gelai Agents</option>
           </select>
           <select id="verbatimScoreFilter" onchange="renderVerbatims()"
-            class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs text-stone-800 focus:outline-none focus:border-stone-600 shadow-sm">
+            class="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-600 dark:focus:border-stone-400 shadow-sm">
             <option value="ALL">All Scores</option>
             <option value="5">5 ★ Only</option>
             <option value="4">4 ★ Only</option>
             <option value="LOW">1–3 ★ Only</option>
           </select>
-          <label class="inline-flex items-center gap-1.5 text-xs text-stone-600 cursor-pointer select-none px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200">
-            <input id="verbatimHideEmpty" type="checkbox" checked onchange="renderVerbatims()" class="rounded border-stone-300 text-stone-800 focus:ring-stone-600" />
+          <label class="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300 cursor-pointer select-none px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
+            <input id="verbatimHideEmpty" type="checkbox" checked onchange="renderVerbatims()" class="rounded border-stone-300 dark:border-stone-600 text-stone-800 focus:ring-stone-600" />
             <span>Hide empty comments</span>
           </label>
         </div>
       </div>
 
-      <div id="verbatimList" class="verbatim-container p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 max-h-[540px] overflow-y-auto">
-        <div class="col-span-full py-8 text-center text-xs text-stone-500">Waiting for live CSAT verbatim data...</div>
+      <div id="verbatimList" class="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 max-h-[540px] overflow-y-auto bg-[#faf9f6] dark:bg-[#161412]">
+        <div class="col-span-full py-8 text-center text-xs text-stone-500 dark:text-stone-400">Waiting for live CSAT verbatim data...</div>
       </div>
     </section>
 
   </main>
 
   <script>
-    const THEME_STORAGE_KEY = 'teamGelaiThemeMode';
-    const SUN_PATH = 'M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z';
-    const MOON_PATH = 'M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z';
-
     function isDarkMode() {
       return document.documentElement.classList.contains('dark');
     }
 
-    function applyTheme(mode) {
-      const dark = mode === 'dark';
-      document.documentElement.classList.toggle('dark', dark);
-      const label = document.getElementById('themeToggleLabel');
-      const iconPath = document.querySelector('#themeIcon path');
+    function syncDarkModeUI() {
+      const dark = isDarkMode();
+      const sunIcon = document.getElementById('sunIcon');
+      const moonIcon = document.getElementById('moonIcon');
+      const label = document.getElementById('darkModeLabel');
+      if (sunIcon) sunIcon.classList.toggle('hidden', !dark);
+      if (moonIcon) moonIcon.classList.toggle('hidden', dark);
       if (label) label.textContent = dark ? 'Light Mode' : 'Dark Mode';
-      if (iconPath) iconPath.setAttribute('d', dark ? SUN_PATH : MOON_PATH);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
-      } catch (e) {}
-      if (typeof renderCharts === 'function') {
-        renderCharts();
-      }
     }
 
-    function toggleTheme() {
-      applyTheme(isDarkMode() ? 'light' : 'dark');
+    function toggleDarkMode() {
+      const nextDark = !isDarkMode();
+      document.documentElement.classList.toggle('dark', nextDark);
+      localStorage.setItem('gelai_theme', nextDark ? 'dark' : 'light');
+      syncDarkModeUI();
+      renderCharts();
     }
-
-    (function initSavedTheme() {
-      let savedMode = 'light';
-      try {
-        savedMode = localStorage.getItem(THEME_STORAGE_KEY) || 'light';
-      } catch (e) {}
-      applyTheme(savedMode);
-    })();
 
     // Target Spreadsheets & Exact Sheet Names
     const AIRCALL_SHEET_ID = '1N4O-SNVol6nkV1wIQ9TvTBZ_hIbyxGyuH2b_2JlXICg';
@@ -647,12 +571,14 @@
         }
       }
 
+      // Fetch all three tabs fresh in parallel with timeout & cache-busting
       const [aircallResult, csatResult, dumpResult] = await Promise.allSettled([
         fetchSheetCsv(AIRCALL_CSV_URL),
         fetchSheetCsv(CSAT_CSV_URL),
         fetchSheetCsv(DUMP_CSV_URL)
       ]);
 
+      // 1. Parse Aircall Data ('Summary' tab, with fallback to raw tabs if Summary has no agent rows)
       try {
         if (aircallResult.status === 'fulfilled') {
           const csvText = aircallResult.value;
@@ -663,6 +589,7 @@
           rows.forEach((cols, rowIdx) => {
             const rowStr = cols.join(' ').toLowerCase();
 
+            // Team Available Time | Team Busy Time | Team Not Available Time
             if (rowStr.includes('team available time') && rows[rowIdx + 1]) {
               const valRow = rows[rowIdx + 1];
               if (valRow[0] && valRow[0].includes(':')) freshState.teamMetrics.availTime = valRow[0].trim();
@@ -671,6 +598,7 @@
               return;
             }
 
+            // Header row: Agent Name | User ID | Answered Inbound | Connected Outbound | Total Calls Handled ...
             if (rowStr.includes('agent name') && (rowStr.includes('answered inbound') || rowStr.includes('inbound aht'))) {
               hMap = {};
               cols.forEach((c, idx) => {
@@ -692,6 +620,7 @@
               return;
             }
 
+            // Agent Data Rows
             if (foundHeader && cols.length >= 2) {
               const rawName = (cols[hMap.name !== undefined ? hMap.name : 0] || '').trim();
               if (!rawName || rawName.toLowerCase().includes('total') || rawName.toLowerCase().includes('team')) return;
@@ -712,6 +641,7 @@
             }
           });
 
+          // Fallback: if Summary tab had 0 agent rows, read Raw_Calls_Handled, Raw_Inbound_AHT, Raw_Outbound_AHT, Raw_ACW
           if (aircallMatched === 0) {
             console.warn('Aircall Summary tab returned 0 agent rows; trying raw Aircall tabs...');
             const rawTabs = [
@@ -755,6 +685,10 @@
         errors.push('Aircall');
       }
 
+      // 2. Parse CSAT Data ('Summary - Gelai' tab)
+      // Columns A-F: Agent (0), W1 (1), W2 (2), W3 (3), W4 (4), Total Surveys (5)
+      // Col G (6): blank separator
+      // Columns H-N: Agent (7), 1★ (8), 2★ (9), 3★ (10), 4★ (11), 5★ (12), Total Average (13)
       try {
         if (csatResult.status === 'fulfilled') {
           const csvText = csatResult.value;
@@ -840,6 +774,7 @@
         errors.push('CSAT');
       }
 
+      // 3. Parse CSAT Verbatims ('DUMP HERE' tab) filtered to Team Gelai agents
       try {
         if (dumpResult.status === 'fulfilled') {
           const dumpRows = parseCSV(dumpResult.value);
@@ -892,8 +827,10 @@
         console.warn('DUMP HERE verbatim parse error:', e);
       }
 
+      // Commit live state directly from fetched sheets (no fallback values preserved)
       DASHBOARD_DATA = freshState;
 
+      // 4. Recalculate All Team Aggregates & Render UI
       recalculateTeamMetrics();
       enrichAgents();
       updatePodFilterOptions();
@@ -955,6 +892,7 @@
       let text = String(raw).trim();
       if (!text || text === '-' || text === '""') return '';
 
+      // Fix common UTF-8 mojibake artifacts from CSV exports (e.g. thereâ€™s -> there's)
       text = text
         .replace(/â€™/g, "'")
         .replace(/â€œ/g, '"')
@@ -962,6 +900,9 @@
         .replace(/â€“/g, '–')
         .replace(/â€”/g, '—');
 
+      // Extract structured survey fields if present:
+      // * Please comment on your rating above!: "..."
+      // * How likely are you to recommend us to friends and family?: "10"
       const commentMatch = text.match(/Please comment on your rating above!:\s*"([\s\S]*?)"/i);
       const npsMatch = text.match(/How likely are you to recommend us to friends and family\?:\s*"?(\d+)"?/i);
 
@@ -971,6 +912,7 @@
         return npsMatch ? `${extracted} (NPS: ${npsMatch[1]}/10)` : extracted;
       }
 
+      // Strip leftover survey prompt boilerplate if quotes weren't closed
       text = text
         .replace(/^\*\s*Please comment on your rating above!:\s*/i, '')
         .replace(/\*\s*How likely are you to recommend us to friends and family\?:\s*"?(\d+)"?/i, ' (NPS: $1/10)')
@@ -1026,7 +968,7 @@
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="col-span-full py-8 text-center text-xs text-stone-500">
+          <div class="col-span-full py-8 text-center text-xs text-stone-500 dark:text-stone-400">
             ${DASHBOARD_DATA.verbatims.length === 0
               ? 'Waiting for live CSAT verbatim data from DUMP HERE...'
               : 'No customer verbatims match the selected filters.'}
@@ -1038,30 +980,30 @@
       container.innerHTML = filtered.map(v => {
         const stars = '★'.repeat(Math.max(0, Math.min(5, v.score))) + '☆'.repeat(Math.max(0, 5 - v.score));
         const scoreStyle = v.score >= 5
-          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
           : v.score === 4
-            ? 'bg-amber-100 text-amber-800 border-amber-300'
-            : 'bg-rose-100 text-rose-800 border-rose-300';
+            ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+            : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800';
 
         const commentBody = v.hasComment
-          ? `<p class="text-xs text-stone-700 leading-relaxed mt-2.5">“${escapeHtml(v.comment)}”</p>`
-          : `<p class="text-xs italic text-stone-400 mt-2.5">No written comment left by customer.</p>`;
+          ? `<p class="text-xs text-stone-700 dark:text-stone-300 leading-relaxed mt-2.5">“${escapeHtml(v.comment)}”</p>`
+          : `<p class="text-xs italic text-stone-400 dark:text-stone-500 mt-2.5">No written comment left by customer.</p>`;
 
         return `
-          <div class="p-4 rounded-xl bg-white border border-stone-200 shadow-xs flex flex-col justify-between">
+          <div class="p-4 rounded-xl bg-white dark:bg-stone-900/90 border border-stone-200 dark:border-stone-800 shadow-xs flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="px-2 py-0.5 rounded border text-[11px] font-bold mono ${scoreStyle}">${v.score}★ ${stars}</span>
-                  <span class="text-xs font-bold text-stone-900 truncate">${escapeHtml(v.agent)}</span>
+                  <span class="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">${escapeHtml(v.agent)}</span>
                 </div>
-                <span class="mono text-[11px] text-stone-400 shrink-0">${escapeHtml(v.date)}</span>
+                <span class="mono text-[11px] text-stone-400 dark:text-stone-500 shrink-0">${escapeHtml(v.date)}</span>
               </div>
               ${commentBody}
             </div>
-            <div class="mt-3 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-500">
-              <span>Customer: <strong class="font-medium text-stone-700">${escapeHtml(v.customer)}</strong></span>
-              <span class="mono text-[10px] text-stone-400">DUMP HERE</span>
+            <div class="mt-3 pt-2 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+              <span>Customer: <strong class="font-medium text-stone-700 dark:text-stone-300">${escapeHtml(v.customer)}</strong></span>
+              <span class="mono text-[10px] text-stone-400 dark:text-stone-500">DUMP HERE</span>
             </div>
           </div>
         `;
@@ -1080,6 +1022,7 @@
       m.connectedOutbound = totalOut;
       m.totalCalls = totalAll;
 
+      // Weighted Inbound AHT, Outbound AHT, and Avg ACW
       const sumInSec  = agents.reduce((s, a) => s + (timeToSec(a.totalInTime)  || timeToSec(a.inAht) * a.inbound), 0);
       const sumOutSec = agents.reduce((s, a) => s + (timeToSec(a.totalOutTime) || timeToSec(a.outAht) * a.outbound), 0);
       const sumAcwSec = agents.reduce((s, a) => s + (timeToSec(a.totalAcwTime) || timeToSec(a.acw) * (a.inbound + a.outbound)), 0);
@@ -1095,6 +1038,7 @@
     function updateAllBoxes() {
       const m = DASHBOARD_DATA.teamMetrics;
 
+      // Top 7 Executive KPI Cards
       document.getElementById('kpiTotalCalls').textContent   = m.totalCalls;
       document.getElementById('kpiCallsSplit').textContent   = `${m.answeredInbound} In • ${m.connectedOutbound} Out`;
       document.getElementById('kpiInboundAht').textContent   = m.inboundAht;
@@ -1110,9 +1054,11 @@
       document.getElementById('kpiAvailTime').textContent    = m.availTime;
       document.getElementById('kpiBusyNotAvail').textContent = `Busy: ${busyShort} • Off: ${offShort}`;
 
+      // CSAT Chart Header Badges
       document.getElementById('csatChartSubtitle').textContent = `5-Star vs. 4-Star Survey Counts (Total: ${m.totalSurveys})`;
       document.getElementById('csatChartBadge').textContent    = `${m.teamCsat.toFixed(2)} Avg`;
 
+      // Bottom Row: Workforce & Ringing Health Boxes
       const availSec = timeToSec(m.availTime);
       const busySec  = timeToSec(m.busyTime);
       const offSec   = timeToSec(m.notAvailTime);
@@ -1179,7 +1125,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="14" class="py-8 px-4 text-center text-stone-500">
+            <td colspan="14" class="py-8 px-4 text-center text-stone-500 dark:text-stone-400">
               ${DASHBOARD_DATA.agents.length === 0 ? 'Waiting for live Google Sheets data...' : 'No agents match the active filter.'}
             </td>
           </tr>
@@ -1187,26 +1133,26 @@
       } else {
         tbody.innerHTML = filtered.map(a => {
           const csatBadge = a.csatAvg >= 4.95
-            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-            : 'bg-amber-100 text-amber-800 border-amber-300';
+            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+            : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800';
           return `
-            <tr class="hover:bg-stone-50 transition">
-              <td class="py-2.5 px-4 font-semibold text-stone-900 flex items-center gap-2">
-                <span class="px-1.5 py-0.5 text-[10px] mono rounded bg-stone-200 text-stone-700 border border-stone-300">${a.pod}</span>
+            <tr class="hover:bg-stone-50 dark:hover:bg-stone-800/50 transition">
+              <td class="py-2.5 px-4 font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                <span class="px-1.5 py-0.5 text-[10px] mono rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700">${a.pod}</span>
                 <span>${a.name}</span>
               </td>
-              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.inbound}</td>
-              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.outbound}</td>
-              <td class="py-2.5 px-3 text-right mono font-bold text-stone-900">${a.totalCalls}</td>
-              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.inAht}</td>
-              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.outAht}</td>
-              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.acw}</td>
-              <td class="py-2.5 px-2 text-center mono text-stone-400 border-l border-stone-200">${a.s1}</td>
-              <td class="py-2.5 px-2 text-center mono text-stone-400">${a.s2}</td>
-              <td class="py-2.5 px-2 text-center mono text-stone-400">${a.s3}</td>
-              <td class="py-2.5 px-2 text-center mono ${a.s4 > 0 ? 'text-amber-700 font-bold' : 'text-stone-400'}">${a.s4}</td>
-              <td class="py-2.5 px-2 text-center mono text-emerald-700 font-semibold">${a.s5}</td>
-              <td class="py-2.5 px-3 text-right mono text-stone-800">${a.surveys}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700 dark:text-stone-300">${a.inbound}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700 dark:text-stone-300">${a.outbound}</td>
+              <td class="py-2.5 px-3 text-right mono font-bold text-stone-900 dark:text-stone-100">${a.totalCalls}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700 dark:text-stone-300">${a.inAht}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700 dark:text-stone-300">${a.outAht}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700 dark:text-stone-300">${a.acw}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400 dark:text-stone-600 border-l border-stone-200 dark:border-stone-800">${a.s1}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400 dark:text-stone-600">${a.s2}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400 dark:text-stone-600">${a.s3}</td>
+              <td class="py-2.5 px-2 text-center mono ${a.s4 > 0 ? 'text-amber-700 dark:text-amber-400 font-bold' : 'text-stone-400 dark:text-stone-600'}">${a.s4}</td>
+              <td class="py-2.5 px-2 text-center mono text-emerald-700 dark:text-emerald-400 font-semibold">${a.s5}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-800 dark:text-stone-200">${a.surveys}</td>
               <td class="py-2.5 px-4 text-right">
                 <span class="mono px-2 py-0.5 rounded border text-[11px] font-bold ${csatBadge}">${a.csatAvg.toFixed(2)}</span>
               </td>
@@ -1215,6 +1161,7 @@
         }).join('');
       }
 
+      // Dynamic Footer Totals for Filtered View
       const totIn  = filtered.reduce((s, a) => s + a.inbound, 0);
       const totOut = filtered.reduce((s, a) => s + a.outbound, 0);
       const totAll = totIn + totOut;
@@ -1241,42 +1188,45 @@
 
       document.getElementById('scorecardFoot').innerHTML = `
         <tr>
-          <td class="py-3 px-4 text-stone-900">TEAM TOTAL / WEIGHTED AVG (${filtered.length} Agents)</td>
+          <td class="py-3 px-4 text-stone-900 dark:text-stone-100">TEAM TOTAL / WEIGHTED AVG (${filtered.length} Agents)</td>
           <td class="py-3 px-3 text-right mono">${totIn}</td>
           <td class="py-3 px-3 text-right mono">${totOut}</td>
-          <td class="py-3 px-3 text-right mono text-stone-900">${totAll}</td>
-          <td class="py-3 px-3 text-right mono text-stone-700">${footInAht}</td>
-          <td class="py-3 px-3 text-right mono text-stone-700">${footOutAht}</td>
-          <td class="py-3 px-3 text-right mono text-stone-700">${footAcw}</td>
-          <td class="py-3 px-2 text-center mono border-l border-stone-200">${totS1}</td>
+          <td class="py-3 px-3 text-right mono text-stone-900 dark:text-stone-100">${totAll}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700 dark:text-stone-300">${footInAht}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700 dark:text-stone-300">${footOutAht}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700 dark:text-stone-300">${footAcw}</td>
+          <td class="py-3 px-2 text-center mono border-l border-stone-200 dark:border-stone-800">${totS1}</td>
           <td class="py-3 px-2 text-center mono">${totS2}</td>
           <td class="py-3 px-2 text-center mono">${totS3}</td>
-          <td class="py-3 px-2 text-center mono text-amber-700">${totS4}</td>
-          <td class="py-3 px-2 text-center mono text-emerald-700">${totS5}</td>
+          <td class="py-3 px-2 text-center mono text-amber-700 dark:text-amber-400">${totS4}</td>
+          <td class="py-3 px-2 text-center mono text-emerald-700 dark:text-emerald-400">${totS5}</td>
           <td class="py-3 px-3 text-right mono">${totSurveys}</td>
-          <td class="py-3 px-4 text-right mono text-emerald-700">${weightedCsat}</td>
+          <td class="py-3 px-4 text-right mono text-emerald-700 dark:text-emerald-400">${weightedCsat}</td>
         </tr>
       `;
     }
 
     function renderCharts() {
       const dark = isDarkMode();
-      const gridColor = dark ? '#2e2d27' : '#e7e5e4';
       const tickColor = dark ? '#a8a29e' : '#78716c';
+      const gridColor = dark ? '#2e2b26' : '#e7e5e4';
+      const doughnutBorder = dark ? '#1c1a17' : '#ffffff';
+
       const sortedByCalls = [...DASHBOARD_DATA.agents].sort((a, b) => b.totalCalls - a.totalCalls);
       const labels = sortedByCalls.map(a => {
         const parts = a.name.split(' ');
         return `${parts[0]} ${parts[parts.length - 1]}`;
       });
 
+      // 1. Call Volume Chart
       if (volumeChartInstance) volumeChartInstance.destroy();
       volumeChartInstance = new Chart(document.getElementById('volumeChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Inbound', data: sortedByCalls.map(a => a.inbound), backgroundColor: dark ? '#d6d3d1' : '#78716c', borderRadius: 4 },
-            { label: 'Outbound', data: sortedByCalls.map(a => a.outbound), backgroundColor: dark ? '#57534e' : '#d6d3d1', borderRadius: 4 }
+            { label: 'Inbound', data: sortedByCalls.map(a => a.inbound), backgroundColor: dark ? '#a8a29e' : '#78716c', borderRadius: 4 },
+            { label: 'Outbound', data: sortedByCalls.map(a => a.outbound), backgroundColor: dark ? '#44403c' : '#d6d3d1', borderRadius: 4 }
           ]
         },
         options: {
@@ -1290,15 +1240,16 @@
         }
       });
 
+      // 2. AHT Chart
       if (ahtChartInstance) ahtChartInstance.destroy();
       ahtChartInstance = new Chart(document.getElementById('ahtChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Inbound AHT (min)', data: sortedByCalls.map(a => (a.inAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#e7e5e0' : '#57534e', borderRadius: 4 },
-            { label: 'Outbound AHT (min)', data: sortedByCalls.map(a => (a.outAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#a8a29e' : '#a8a29e', borderRadius: 4 },
-            { label: 'Avg ACW (min)', data: sortedByCalls.map(a => (a.acwSec / 60).toFixed(1)), backgroundColor: dark ? '#57534e' : '#e7e5e4', borderRadius: 4 }
+            { label: 'Inbound AHT (min)', data: sortedByCalls.map(a => (a.inAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#d6d3d1' : '#57534e', borderRadius: 4 },
+            { label: 'Outbound AHT (min)', data: sortedByCalls.map(a => (a.outAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#78716c' : '#a8a29e', borderRadius: 4 },
+            { label: 'Avg ACW (min)', data: sortedByCalls.map(a => (a.acwSec / 60).toFixed(1)), backgroundColor: dark ? '#44403c' : '#e7e5e4', borderRadius: 4 }
           ]
         },
         options: {
@@ -1312,6 +1263,7 @@
         }
       });
 
+      // 3. CSAT Star Distribution Chart
       const m = DASHBOARD_DATA.teamMetrics;
       if (csatChartInstance) csatChartInstance.destroy();
       csatChartInstance = new Chart(document.getElementById('csatChart'), {
@@ -1320,8 +1272,9 @@
           labels: ['1 Star', '2 Stars', '3 Stars', '4 Stars', '5 Stars'],
           datasets: [{
             data: [m.total1Stars, m.total2Stars, m.total3Stars, m.total4Stars, m.total5Stars],
-            backgroundColor: ['#e7e5e4', '#d6d3d1', '#a8a29e', '#f59e0b', '#059669'],
-            borderWidth: 0
+            backgroundColor: dark ? ['#44403c', '#57534e', '#78716c', '#f59e0b', '#10b981'] : ['#e7e5e4', '#d6d3d1', '#a8a29e', '#f59e0b', '#059669'],
+            borderColor: doughnutBorder,
+            borderWidth: 2
           }]
         },
         options: {
@@ -1351,6 +1304,7 @@
     setInterval(updateCountdown, 1000);
 
     window.addEventListener('DOMContentLoaded', () => {
+      syncDarkModeUI();
       renderTable();
       renderVerbatims();
       renderCharts();
