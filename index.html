@@ -79,7 +79,6 @@
     th.sortable { cursor: pointer; user-select: none; }
     th.sortable:hover { color: var(--th-hover-text); background-color: var(--th-hover-bg); }
 
-    /* Dark mode overrides for Tailwind utility classes */
     html.dark .border-stone-300 { border-color: #38362e; }
     html.dark .border-stone-200 { border-color: #2b2a24; }
     html.dark .divide-stone-200 > :not([hidden]) ~ :not([hidden]) { border-color: #2b2a24; }
@@ -156,11 +155,8 @@
           </svg>
           Sync Live Sheets
         </button>
-        <button type="button" onclick="window.location.href='https://script.google.com/a/macros/catalyze-x.com/s/AKfycbz4-w724CTp8L3LTahVie1Dx5vnyTAd49cHA7Hlficc4Qe-QemswLJLaeakPnWeOk-_/exec'" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-          </svg>
-          Catalyze-X
+        <button type="button" onclick="window.location.href='https://script.google.com/macros/s/AKfycbz4-w724CTp8L3LTahVie1Dx5vnyTAd49cHA7Hlficc4Qe-QemswLJLaeakPnWeOk-_/exec'" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          Gelai DA tracker
         </button>
         <button id="themeToggleBtn" type="button" onclick="toggleTheme()" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
           <svg id="themeIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -651,14 +647,12 @@
         }
       }
 
-      // Fetch all three tabs fresh in parallel with timeout & cache-busting
       const [aircallResult, csatResult, dumpResult] = await Promise.allSettled([
         fetchSheetCsv(AIRCALL_CSV_URL),
         fetchSheetCsv(CSAT_CSV_URL),
         fetchSheetCsv(DUMP_CSV_URL)
       ]);
 
-      // 1. Parse Aircall Data ('Summary' tab, with fallback to raw tabs if Summary has no agent rows)
       try {
         if (aircallResult.status === 'fulfilled') {
           const csvText = aircallResult.value;
@@ -669,7 +663,6 @@
           rows.forEach((cols, rowIdx) => {
             const rowStr = cols.join(' ').toLowerCase();
 
-            // Team Available Time | Team Busy Time | Team Not Available Time
             if (rowStr.includes('team available time') && rows[rowIdx + 1]) {
               const valRow = rows[rowIdx + 1];
               if (valRow[0] && valRow[0].includes(':')) freshState.teamMetrics.availTime = valRow[0].trim();
@@ -678,7 +671,6 @@
               return;
             }
 
-            // Header row: Agent Name | User ID | Answered Inbound | Connected Outbound | Total Calls Handled ...
             if (rowStr.includes('agent name') && (rowStr.includes('answered inbound') || rowStr.includes('inbound aht'))) {
               hMap = {};
               cols.forEach((c, idx) => {
@@ -700,7 +692,6 @@
               return;
             }
 
-            // Agent Data Rows
             if (foundHeader && cols.length >= 2) {
               const rawName = (cols[hMap.name !== undefined ? hMap.name : 0] || '').trim();
               if (!rawName || rawName.toLowerCase().includes('total') || rawName.toLowerCase().includes('team')) return;
@@ -721,7 +712,6 @@
             }
           });
 
-          // Fallback: if Summary tab had 0 agent rows, read Raw_Calls_Handled, Raw_Inbound_AHT, Raw_Outbound_AHT, Raw_ACW
           if (aircallMatched === 0) {
             console.warn('Aircall Summary tab returned 0 agent rows; trying raw Aircall tabs...');
             const rawTabs = [
@@ -751,374 +741,203 @@
                   agentObj.inAht = String(cols[1]).trim();
                 } else if (kind === 'outAht' && cols[1]) {
                   agentObj.outAht = String(cols[1]).trim();
+                } else if (kind === 'acw' && cols[1]) {
+                  agentObj.acw = String(cols[1]).trim();
                 }
               });
             });
           }
         } else {
-          errors.push('Aircall: ' + (aircallResult.reason?.message || 'fetch failed'));
+          errors.push('Aircall');
         }
-      } catch (err) {
-        console.warn('Aircall parse warning:', err);
-        errors.push('Aircall parse');
+      } catch (e) {
+        console.warn('Aircall Summary fetch error:', e);
+        errors.push('Aircall');
       }
 
-      // 2. Parse CSAT Data ('Summary - Gelai' tab)
       try {
         if (csatResult.status === 'fulfilled') {
-          const csatRows = parseCSV(csatResult.value);
-          let w1 = 0, w2 = 0, w3 = 0, w4 = 0;
+          const csvText = csatResult.value;
+          const rows = parseCSV(csvText);
+          let w1Sum = 0, w2Sum = 0, w3Sum = 0, w4Sum = 0;
 
-          csatRows.forEach((cols) => {
-            const nameA = (cols[0] || '').trim();
-            if (!nameA) return;
-            const lcA = nameA.toLowerCase();
+          rows.forEach(cols => {
+            if (!cols || cols.length < 14) return;
+            const rawAgent = (cols[0] || '').trim();
+            const lowerAgent = rawAgent.toLowerCase();
             if (
-              lcA === 'agent' ||
-              lcA.startsWith('csat summary') ||
-              lcA.startsWith('gelai') ||
-              lcA.includes('total') ||
-              lcA.includes('average') ||
-              lcA.includes('needed')
-            ) {
-              return;
-            }
+              !rawAgent ||
+              lowerAgent === 'agent' ||
+              lowerAgent.includes('gelai') ||
+              lowerAgent.includes('csat summary') ||
+              lowerAgent.includes('total')
+            ) return;
 
-            const agentObj = getOrCreateAgent(agentsMap, nameA);
-            const week1 = Math.round(parseNumber(cols[1]));
-            const week2 = Math.round(parseNumber(cols[2]));
-            const week3 = Math.round(parseNumber(cols[3]));
-            const week4 = Math.round(parseNumber(cols[4]));
-            const totalSurveysCol = Math.round(parseNumber(cols[6]));
+            const agentObj = getOrCreateAgent(agentsMap, rawAgent);
+            const w1 = Math.round(parseNumber(cols[1]));
+            const w2 = Math.round(parseNumber(cols[2]));
+            const w3 = Math.round(parseNumber(cols[3]));
+            const w4 = Math.round(parseNumber(cols[4]));
+            const totalSurveys = Math.round(parseNumber(cols[5])) || (w1 + w2 + w3 + w4);
 
-            w1 += week1;
-            w2 += week2;
-            w3 += week3;
-            w4 += week4;
-
-            const s1 = Math.round(parseNumber(cols[9]));
-            const s2 = Math.round(parseNumber(cols[10]));
-            const s3 = Math.round(parseNumber(cols[11]));
-            const s4 = Math.round(parseNumber(cols[12]));
-            const s5 = Math.round(parseNumber(cols[13]));
-            const starSum = s1 + s2 + s3 + s4 + s5;
-            const surveys = totalSurveysCol > 0 ? totalSurveysCol : starSum;
-            const weightedScore = s1 * 1 + s2 * 2 + s3 * 3 + s4 * 4 + s5 * 5;
-            const avgCol = parseNumber(cols[14]);
-            const csatAvg = surveys > 0 && weightedScore > 0
-              ? Number((weightedScore / surveys).toFixed(2))
-              : Number(avgCol.toFixed(2));
+            const s1 = Math.round(parseNumber(cols[8]));
+            const s2 = Math.round(parseNumber(cols[9]));
+            const s3 = Math.round(parseNumber(cols[10]));
+            const s4 = Math.round(parseNumber(cols[11]));
+            const s5 = Math.round(parseNumber(cols[12]));
+            const parsedAvg = parseFloat(String(cols[13] || '').trim());
+            const avg = !isNaN(parsedAvg)
+              ? parsedAvg
+              : (totalSurveys > 0 ? (s1 * 1 + s2 * 2 + s3 * 3 + s4 * 4 + s5 * 5) / totalSurveys : 0);
 
             agentObj.s1 = s1;
             agentObj.s2 = s2;
             agentObj.s3 = s3;
             agentObj.s4 = s4;
             agentObj.s5 = s5;
-            agentObj.surveys = surveys;
-            agentObj.csatAvg = csatAvg;
+            agentObj.surveys = totalSurveys;
+            agentObj.csatAvg = avg;
+
+            w1Sum += w1;
+            w2Sum += w2;
+            w3Sum += w3;
+            w4Sum += w4;
             csatMatched++;
           });
 
-          freshState.teamMetrics.w1Surveys = w1;
-          freshState.teamMetrics.w2Surveys = w2;
-          freshState.teamMetrics.w3Surveys = w3;
-          freshState.teamMetrics.w4Surveys = w4;
+          freshState.agents = Array.from(agentsMap.values());
+
+          const totS1 = freshState.agents.reduce((s, a) => s + a.s1, 0);
+          const totS2 = freshState.agents.reduce((s, a) => s + a.s2, 0);
+          const totS3 = freshState.agents.reduce((s, a) => s + a.s3, 0);
+          const totS4 = freshState.agents.reduce((s, a) => s + a.s4, 0);
+          const totS5 = freshState.agents.reduce((s, a) => s + a.s5, 0);
+          const starTotal = totS1 + totS2 + totS3 + totS4 + totS5;
+          const surveySum = freshState.agents.reduce((s, a) => s + a.surveys, 0);
+          const totSurveys = surveySum > 0 ? surveySum : starTotal;
+          const teamAvg = starTotal > 0
+            ? (totS1 * 1 + totS2 * 2 + totS3 * 3 + totS4 * 4 + totS5 * 5) / starTotal
+            : 0;
+
+          freshState.teamMetrics.totalSurveys = totSurveys;
+          freshState.teamMetrics.teamCsat = teamAvg;
+          freshState.teamMetrics.w1Surveys = w1Sum;
+          freshState.teamMetrics.w2Surveys = w2Sum;
+          freshState.teamMetrics.w3Surveys = w3Sum;
+          freshState.teamMetrics.w4Surveys = w4Sum;
+          freshState.teamMetrics.total1Stars = totS1;
+          freshState.teamMetrics.total2Stars = totS2;
+          freshState.teamMetrics.total3Stars = totS3;
+          freshState.teamMetrics.total4Stars = totS4;
+          freshState.teamMetrics.total5Stars = totS5;
         } else {
-          errors.push('CSAT: ' + (csatResult.reason?.message || 'fetch failed'));
+          freshState.agents = Array.from(agentsMap.values());
+          errors.push('CSAT');
         }
-      } catch (err) {
-        console.warn('CSAT parse warning:', err);
-        errors.push('CSAT parse');
+      } catch (e) {
+        console.warn('CSAT Summary - Gelai fetch error:', e);
+        freshState.agents = Array.from(agentsMap.values());
+        errors.push('CSAT');
       }
 
-      // 3. Parse CSAT Verbatims ('DUMP HERE' tab)
       try {
         if (dumpResult.status === 'fulfilled') {
           const dumpRows = parseCSV(dumpResult.value);
-          if (dumpRows.length > 1) {
-            const headers = dumpRows[0].map(h => h.trim().toLowerCase());
-            const dateIdx     = headers.findIndex(h => h.includes('date') || h.includes('time') || h.includes('created'));
-            const customerIdx = headers.findIndex(h => h.includes('customer') || h.includes('requester') || h.includes('name') || h.includes('user'));
-            const assigneeIdx = headers.findIndex(h => h.includes('assignee') || h.includes('agent') || h.includes('owner') || h.includes('rep'));
-            const scoreIdx    = headers.findIndex(h => h.includes('score') || h.includes('rating') || h.includes('star') || h === 'csat');
-            const commentIdx  = headers.findIndex(h => h.includes('comment') || h.includes('verbatim') || h.includes('feedback') || h.includes('note') || h.includes('body'));
+          const gelaiRosterKeys = new Set([
+            'adonis james s.',
+            'jessica f.',
+            'joeval c.',
+            'john cedric s.',
+            'john francis c.',
+            'john wayne n.',
+            'jose armando c.',
+            'judy flor q.',
+            'junjun b.',
+            'leobelyn m.',
+            'paul emerson b.',
+            'prince felix troy a.',
+            'stephen c.'
+          ]);
+          freshState.agents.forEach(a => gelaiRosterKeys.add(a.name.toLowerCase()));
 
-            const parsedVerbatims = [];
-            for (let i = 1; i < dumpRows.length; i++) {
-              const r = dumpRows[i];
-              if (!r || r.every(c => !String(c || '').trim())) continue;
+          const parsedVerbatims = [];
+          dumpRows.forEach((cols, rIdx) => {
+            if (rIdx === 0 || !cols || cols.length < 4) return;
+            const dateStr = (cols[0] || '').trim();
+            const customer = (cols[1] || '').trim() || 'Anonymous';
+            const rawAssignee = (cols[2] || '').trim();
+            const score = Math.round(parseNumber(cols[3]));
+            const rawComment = (cols[4] || '').trim();
 
-              const rawAssignee = assigneeIdx >= 0 ? String(r[assigneeIdx] || '').trim() : '';
-              const normalizedAgent = rawAssignee ? normalizeAgentName(rawAssignee) : 'Unassigned';
-              const scoreVal = scoreIdx >= 0 ? parseNumber(r[scoreIdx]) : 0;
-              const score = scoreVal > 0 ? Math.round(scoreVal) : 0;
-              const comment = commentIdx >= 0 ? String(r[commentIdx] || '').trim() : '';
-              const customer = customerIdx >= 0 ? String(r[customerIdx] || '').trim() : '';
-              const dateStr = dateIdx >= 0 ? String(r[dateIdx] || '').trim() : '';
+            if (!rawAssignee || !dateStr) return;
+            const normAgent = normalizeAgentName(rawAssignee);
+            if (!gelaiRosterKeys.has(normAgent.toLowerCase())) return;
 
-              if (!rawAssignee && !comment && !customer) continue;
+            const cleanedComment = cleanVerbatimComment(rawComment);
+            parsedVerbatims.push({
+              date: dateStr,
+              customer: customer === '-' ? 'Anonymous' : customer,
+              agent: normAgent,
+              rawAgent: rawAssignee,
+              score: score,
+              comment: cleanedComment,
+              hasComment: Boolean(cleanedComment)
+            });
+          });
 
-              parsedVerbatims.push({
-                date: dateStr,
-                customer: customer || 'Anonymous',
-                rawAssignee,
-                agent: normalizedAgent,
-                score,
-                comment
-              });
-            }
-
-            freshState.verbatims = parsedVerbatims;
-          }
-        } else {
-          errors.push('Verbatims: ' + (dumpResult.reason?.message || 'fetch failed'));
+          parsedVerbatims.sort((a, b) => b.date.localeCompare(a.date));
+          freshState.verbatims = parsedVerbatims;
         }
-      } catch (err) {
-        console.warn('DUMP HERE parse warning:', err);
-        errors.push('Verbatims parse');
+      } catch (e) {
+        console.warn('DUMP HERE verbatim parse error:', e);
       }
-
-      // Build final agent list strictly from live sheet rows
-      const agentsList = Array.from(agentsMap.values());
-      freshState.agents = agentsList;
-
-      // Recompute Team KPIs from live agent rows + sheet totals
-      const totIn = agentsList.reduce((acc, a) => acc + a.inbound, 0);
-      const totOut = agentsList.reduce((acc, a) => acc + a.outbound, 0);
-      const totCalls = agentsList.reduce((acc, a) => acc + (a.totalCalls || (a.inbound + a.outbound)), 0);
-      const totPicked = agentsList.reduce((acc, a) => acc + a.pickedUp, 0);
-      const totMissed = agentsList.reduce((acc, a) => acc + a.missed, 0);
-
-      freshState.teamMetrics.answeredInbound = totIn;
-      freshState.teamMetrics.connectedOutbound = totOut;
-      freshState.teamMetrics.totalCalls = totCalls;
-      freshState.teamMetrics.ringingPickedUp = totPicked;
-      freshState.teamMetrics.ringingMissed = totMissed;
-
-      const weightedInSec = totIn > 0
-        ? agentsList.reduce((acc, a) => acc + timeToSec(a.inAht) * a.inbound, 0) / totIn
-        : 0;
-      const weightedOutSec = totOut > 0
-        ? agentsList.reduce((acc, a) => acc + timeToSec(a.outAht) * a.outbound, 0) / totOut
-        : 0;
-      const weightedAcwSec = totCalls > 0
-        ? agentsList.reduce((acc, a) => acc + timeToSec(a.acw) * (a.totalCalls || (a.inbound + a.outbound)), 0) / totCalls
-        : 0;
-
-      if (totIn > 0) freshState.teamMetrics.inboundAht = secToTime(weightedInSec);
-      if (totOut > 0) freshState.teamMetrics.outboundAht = secToTime(weightedOutSec);
-      if (totCalls > 0) freshState.teamMetrics.avgAcw = secToTime(weightedAcwSec);
-
-      const s1Tot = agentsList.reduce((acc, a) => acc + a.s1, 0);
-      const s2Tot = agentsList.reduce((acc, a) => acc + a.s2, 0);
-      const s3Tot = agentsList.reduce((acc, a) => acc + a.s3, 0);
-      const s4Tot = agentsList.reduce((acc, a) => acc + a.s4, 0);
-      const s5Tot = agentsList.reduce((acc, a) => acc + a.s5, 0);
-      const surveysTot = agentsList.reduce((acc, a) => acc + a.surveys, 0);
-      const weightedStars = s1Tot * 1 + s2Tot * 2 + s3Tot * 3 + s4Tot * 4 + s5Tot * 5;
-
-      freshState.teamMetrics.total1Stars = s1Tot;
-      freshState.teamMetrics.total2Stars = s2Tot;
-      freshState.teamMetrics.total3Stars = s3Tot;
-      freshState.teamMetrics.total4Stars = s4Tot;
-      freshState.teamMetrics.total5Stars = s5Tot;
-      freshState.teamMetrics.totalSurveys = surveysTot;
-      freshState.teamMetrics.teamCsat = surveysTot > 0 ? Number((weightedStars / surveysTot).toFixed(2)) : 0;
 
       DASHBOARD_DATA = freshState;
+
+      recalculateTeamMetrics();
+      enrichAgents();
       updatePodFilterOptions();
-      populateVerbatimAgentFilter();
-      refreshDashboardUI();
-
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      if (errors.length === 0) {
-        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500';
-        if (statusText) statusText.textContent = `Synced (${aircallMatched} Aircall • ${csatMatched} CSAT) • ${nowStr}`;
-      } else {
-        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
-        if (statusText) statusText.textContent = `Partial sync (${aircallMatched} Aircall • ${csatMatched} CSAT) • ${nowStr}`;
-      }
-      } catch (fatalErr) {
-        console.error('Sync failed:', fatalErr);
-        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
-        if (statusText) statusText.textContent = 'Sync error — check sheet sharing permissions';
-      } finally {
-        if (icon) icon.classList.remove('animate-spin');
-        if (syncBtn) syncBtn.disabled = false;
-        countdownSec = 300;
-        isSyncing = false;
-      }
-    }
-
-    let currentSort = { key: 'totalCalls', dir: 'desc' };
-    let charts = {};
-
-    function refreshDashboardUI() {
-      const m = DASHBOARD_DATA.teamMetrics;
-      document.getElementById('kpiTotalCalls').textContent = m.totalCalls.toLocaleString();
-      document.getElementById('kpiCallsSplit').textContent = `${m.answeredInbound} In • ${m.connectedOutbound} Out`;
-      document.getElementById('kpiInboundAht').textContent = m.inboundAht;
-      document.getElementById('kpiOutboundAht').textContent = m.outboundAht;
-      document.getElementById('kpiAvgAcw').textContent = m.avgAcw;
-      document.getElementById('kpiTeamCsat').textContent = m.teamCsat.toFixed(2);
-      document.getElementById('kpiCsatStars').textContent = `${m.total5Stars}× 5★ • ${m.total4Stars}× 4★`;
-      document.getElementById('kpiTotalSurveys').textContent = m.totalSurveys;
-      const hasWeekly = (m.w1Surveys + m.w2Surveys + m.w3Surveys + m.w4Surveys) > 0;
-      document.getElementById('kpiWeeklySplit').textContent = hasWeekly
-        ? `W1: ${m.w1Surveys} • W2: ${m.w2Surveys} • W3: ${m.w3Surveys}`
-        : 'No weekly data';
-      document.getElementById('kpiAvailTime').textContent = m.availTime;
-      document.getElementById('kpiBusyNotAvail').textContent = `Busy: ${m.busyTime} • Off: ${m.notAvailTime}`;
-
-      const availSec = timeToSec(m.availTime);
-      const busySec = timeToSec(m.busyTime);
-      const notAvailSec = timeToSec(m.notAvailTime);
-      const totalWorkSec = Math.max(1, availSec + busySec + notAvailSec);
-      document.getElementById('wfAvail').textContent = `${m.availTime} (${((availSec / totalWorkSec) * 100).toFixed(1)}%)`;
-      document.getElementById('wfBusy').textContent = `${m.busyTime} (${((busySec / totalWorkSec) * 100).toFixed(1)}%)`;
-      document.getElementById('wfNotAvail').textContent = `${m.notAvailTime} (${((notAvailSec / totalWorkSec) * 100).toFixed(1)}%)`;
-
-      const totalRings = m.ringingPickedUp + m.ringingMissed;
-      const ansRate = totalRings > 0 ? ((m.ringingPickedUp / totalRings) * 100).toFixed(1) : '0.0';
-      document.getElementById('wfAnswerRate').textContent = `${ansRate}% (${m.ringingPickedUp} / ${totalRings} Rings)`;
-
-      document.getElementById('csatChartSubtitle').textContent = `5-Star vs. 4-Star Survey Counts (Total: ${m.totalSurveys})`;
-      document.getElementById('csatChartBadge').textContent = `${m.teamCsat.toFixed(2)} Avg`;
-
+      updateVerbatimAgentOptions();
+      updateAllBoxes();
       renderTable();
       renderVerbatims();
       renderCharts();
-    }
 
-    function sortBy(key) {
-      if (currentSort.key === key) {
-        currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
+      if (icon) icon.classList.remove('animate-spin');
+      if (syncBtn) syncBtn.disabled = false;
+
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (errors.length === 0 && (aircallMatched > 0 || csatMatched > 0)) {
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-600 animate-pulse';
+        if (statusText) statusText.textContent = `Synced (${aircallMatched} Aircall • ${csatMatched} CSAT) • ${now}`;
+      } else if (aircallMatched > 0 || csatMatched > 0) {
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
+        if (statusText) statusText.textContent = `Partial Sync (${errors.join(' & ')} unavailable) • ${now}`;
       } else {
-        currentSort.key = key;
-        currentSort.dir = key === 'name' ? 'asc' : 'desc';
-      }
-      renderTable();
-    }
-
-    function getFilteredSortedAgents() {
-      const q = (document.getElementById('agentSearch').value || '').trim().toLowerCase();
-      const pod = document.getElementById('podFilter').value;
-
-      return DASHBOARD_DATA.agents
-        .map(a => ({
-          ...a,
-          totalCalls: a.totalCalls || (a.inbound + a.outbound),
-          inAhtSec: timeToSec(a.inAht),
-          outAhtSec: timeToSec(a.outAht),
-          acwSec: timeToSec(a.acw)
-        }))
-        .filter(a => {
-          const matchesPod = pod === 'ALL' || a.pod === pod;
-          const matchesQuery = !q || a.name.toLowerCase().includes(q) || a.pod.toLowerCase().includes(q);
-          return matchesPod && matchesQuery;
-        })
-        .sort((a, b) => {
-          const valA = a[currentSort.key];
-          const valB = b[currentSort.key];
-          if (typeof valA === 'string') {
-            return currentSort.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
-          }
-          return currentSort.dir === 'asc' ? valA - valB : valB - valA;
-        });
-    }
-
-    function renderTable() {
-      const rows = getFilteredSortedAgents();
-      const tbody = document.getElementById('scorecardBody');
-      const tfoot = document.getElementById('scorecardFoot');
-
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="14" class="py-8 text-center text-xs text-stone-500">No live agent records match the current filter.</td></tr>`;
-        tfoot.innerHTML = '';
-        return;
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
+        if (statusText) statusText.textContent = `Sync Failed (Check Sheet Sharing) • ${now}`;
       }
 
-      tbody.innerHTML = rows.map(a => {
-        const csatColor = a.csatAvg === 5 ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                        : a.csatAvg >= 4.5 ? 'text-teal-700 bg-teal-50 border-teal-200'
-                        : a.csatAvg > 0 ? 'text-amber-700 bg-amber-50 border-amber-200'
-                        : 'text-stone-500 bg-stone-100 border-stone-200';
-        return `
-          <tr class="hover:bg-stone-50 transition">
-            <td class="py-3 px-4 font-semibold text-stone-900 whitespace-nowrap">
-              <span class="inline-block w-11 text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-200 text-stone-700 mr-2 text-center">${a.pod}</span>
-              ${a.name}
-            </td>
-            <td class="py-3 px-3 text-right mono text-stone-700">${a.inbound}</td>
-            <td class="py-3 px-3 text-right mono text-stone-700">${a.outbound}</td>
-            <td class="py-3 px-3 text-right mono font-bold text-stone-900">${a.totalCalls}</td>
-            <td class="py-3 px-3 text-right mono text-stone-600">${a.inAht}</td>
-            <td class="py-3 px-3 text-right mono text-stone-600">${a.outAht}</td>
-            <td class="py-3 px-3 text-right mono text-stone-600">${a.acw}</td>
-            <td class="py-3 px-2 text-center mono border-l border-stone-200 ${a.s1 > 0 ? 'text-rose-700 font-bold' : 'text-stone-400'}">${a.s1}</td>
-            <td class="py-3 px-2 text-center mono ${a.s2 > 0 ? 'text-orange-700 font-bold' : 'text-stone-400'}">${a.s2}</td>
-            <td class="py-3 px-2 text-center mono ${a.s3 > 0 ? 'text-amber-700 font-bold' : 'text-stone-400'}">${a.s3}</td>
-            <td class="py-3 px-2 text-center mono ${a.s4 > 0 ? 'text-amber-600 font-bold' : 'text-stone-400'}">${a.s4}</td>
-            <td class="py-3 px-2 text-center mono ${a.s5 > 0 ? 'text-emerald-700 font-bold' : 'text-stone-400'}">${a.s5}</td>
-            <td class="py-3 px-3 text-right mono font-semibold text-stone-800">${a.surveys}</td>
-            <td class="py-3 px-4 text-right mono">
-              <span class="px-2 py-0.5 rounded border text-xs font-bold ${csatColor}">${a.csatAvg.toFixed(2)}</span>
-            </td>
-          </tr>
-        `;
-      }).join('');
+      } catch (fatalErr) {
+        console.warn('Sync error:', fatalErr);
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+        if (syncBtn) syncBtn.disabled = false;
 
-      const sumIn = rows.reduce((s, a) => s + a.inbound, 0);
-      const sumOut = rows.reduce((s, a) => s + a.outbound, 0);
-      const sumTot = rows.reduce((s, a) => s + a.totalCalls, 0);
-      const sumS1 = rows.reduce((s, a) => s + a.s1, 0);
-      const sumS2 = rows.reduce((s, a) => s + a.s2, 0);
-      const sumS3 = rows.reduce((s, a) => s + a.s3, 0);
-      const sumS4 = rows.reduce((s, a) => s + a.s4, 0);
-      const sumS5 = rows.reduce((s, a) => s + a.s5, 0);
-      const sumSurv = rows.reduce((s, a) => s + a.surveys, 0);
-      const wIn = sumIn > 0 ? secToTime(rows.reduce((s, a) => s + a.inAhtSec * a.inbound, 0) / sumIn) : '00:00:00';
-      const wOut = sumOut > 0 ? secToTime(rows.reduce((s, a) => s + a.outAhtSec * a.outbound, 0) / sumOut) : '00:00:00';
-      const wAcw = sumTot > 0 ? secToTime(rows.reduce((s, a) => s + a.acwSec * a.totalCalls, 0) / sumTot) : '00:00:00';
-      const totWeightedStars = sumS1 * 1 + sumS2 * 2 + sumS3 * 3 + sumS4 * 4 + sumS5 * 5;
-      const totCsatAvg = sumSurv > 0 ? (totWeightedStars / sumSurv).toFixed(2) : '0.00';
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (errors.length === 0 && (aircallMatched > 0 || csatMatched > 0)) {
+          if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-600 animate-pulse';
+          if (statusText) statusText.textContent = `Synced (${aircallMatched} Aircall • ${csatMatched} CSAT) • ${now}`;
+        } else if (aircallMatched > 0 || csatMatched > 0) {
+          if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
+          if (statusText) statusText.textContent = `Partial Sync (${errors.join(' & ')} unavailable) • ${now}`;
+        } else {
+          if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
+          if (statusText) statusText.textContent = `Sync Failed (Check Sheet Sharing) • ${now}`;
+        }
 
-      tfoot.innerHTML = `
-        <tr>
-          <td class="py-3 px-4">TEAM TOTAL / WEIGHTED AVG (${rows.length} Agents)</td>
-          <td class="py-3 px-3 text-right mono">${sumIn}</td>
-          <td class="py-3 px-3 text-right mono">${sumOut}</td>
-          <td class="py-3 px-3 text-right mono text-stone-900">${sumTot}</td>
-          <td class="py-3 px-3 text-right mono">${wIn}</td>
-          <td class="py-3 px-3 text-right mono">${wOut}</td>
-          <td class="py-3 px-3 text-right mono">${wAcw}</td>
-          <td class="py-3 px-2 text-center mono border-l border-stone-200 ${sumS1 > 0 ? 'text-rose-700' : 'text-stone-500'}">${sumS1}</td>
-          <td class="py-3 px-2 text-center mono ${sumS2 > 0 ? 'text-orange-700' : 'text-stone-500'}">${sumS2}</td>
-          <td class="py-3 px-2 text-center mono ${sumS3 > 0 ? 'text-amber-700' : 'text-stone-500'}">${sumS3}</td>
-          <td class="py-3 px-2 text-center mono ${sumS4 > 0 ? 'text-amber-600' : 'text-stone-500'}">${sumS4}</td>
-          <td class="py-3 px-2 text-center mono text-emerald-700">${sumS5}</td>
-          <td class="py-3 px-3 text-right mono">${sumSurv}</td>
-          <td class="py-3 px-4 text-right mono text-emerald-700">${totCsatAvg}</td>
-        </tr>
-      `;
-    }
-
-    function populateVerbatimAgentFilter() {
-      const select = document.getElementById('verbatimAgentFilter');
-      if (!select) return;
-      const currentVal = select.value || 'ALL';
-      const namesSet = new Set();
-      DASHBOARD_DATA.agents.forEach(a => namesSet.add(a.name));
-      DASHBOARD_DATA.verbatims.forEach(v => {
-        if (v.agent && v.agent !== 'Unassigned') namesSet.add(v.agent);
-      });
-      const sortedNames = Array.from(namesSet).sort((a, b) => a.localeCompare(b));
-      select.innerHTML = `<option value="ALL">All Team Gelai Agents</option>` +
-        sortedNames.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
-      if (currentVal === 'ALL' || sortedNames.includes(currentVal)) {
-        select.value = currentVal;
-      } else {
-        select.value = 'ALL';
+        secondsRemaining = 300;
+        isSyncing = false;
       }
     }
 
@@ -1127,163 +946,416 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function cleanVerbatimComment(raw) {
+      if (!raw) return '';
+      let text = String(raw).trim();
+      if (!text || text === '-' || text === '""') return '';
+
+      text = text
+        .replace(/â€™/g, "'")
+        .replace(/â€œ/g, '"')
+        .replace(/â€ /g, '"')
+        .replace(/â€“/g, '–')
+        .replace(/â€”/g, '—');
+
+      const commentMatch = text.match(/Please comment on your rating above!:\s*"([\s\S]*?)"/i);
+      const npsMatch = text.match(/How likely are you to recommend us to friends and family\?:\s*"?(\d+)"?/i);
+
+      if (commentMatch) {
+        const extracted = commentMatch[1].trim();
+        if (!extracted || extracted === '-') return '';
+        return npsMatch ? `${extracted} (NPS: ${npsMatch[1]}/10)` : extracted;
+      }
+
+      text = text
+        .replace(/^\*\s*Please comment on your rating above!:\s*/i, '')
+        .replace(/\*\s*How likely are you to recommend us to friends and family\?:\s*"?(\d+)"?/i, ' (NPS: $1/10)')
+        .replace(/^"+|"+$/g, '')
+        .trim();
+
+      return text === '-' ? '' : text;
+    }
+
+    function updateVerbatimAgentOptions() {
+      const select = document.getElementById('verbatimAgentFilter');
+      if (!select) return;
+      const currentVal = select.value || 'ALL';
+      const names = Array.from(new Set(DASHBOARD_DATA.verbatims.map(v => v.agent))).sort();
+      select.innerHTML = `<option value="ALL">All Team Gelai Agents (${DASHBOARD_DATA.verbatims.length})</option>` +
+        names.map(n => {
+          const cnt = DASHBOARD_DATA.verbatims.filter(v => v.agent === n).length;
+          return `<option value="${escapeHtml(n)}">${escapeHtml(n)} (${cnt})</option>`;
+        }).join('');
+      if (currentVal === 'ALL' || names.includes(currentVal)) {
+        select.value = currentVal;
+      } else {
+        select.value = 'ALL';
+      }
     }
 
     function renderVerbatims() {
-      const listEl = document.getElementById('verbatimList');
-      const badgeEl = document.getElementById('verbatimCountBadge');
-      if (!listEl) return;
+      const container = document.getElementById('verbatimList');
+      const badge = document.getElementById('verbatimCountBadge');
+      if (!container) return;
 
-      const q = (document.getElementById('verbatimSearch')?.value || '').trim().toLowerCase();
+      const search = (document.getElementById('verbatimSearch')?.value || '').toLowerCase().trim();
       const agentFilter = document.getElementById('verbatimAgentFilter')?.value || 'ALL';
       const scoreFilter = document.getElementById('verbatimScoreFilter')?.value || 'ALL';
       const hideEmpty = document.getElementById('verbatimHideEmpty')?.checked ?? true;
 
       const filtered = DASHBOARD_DATA.verbatims.filter(v => {
-        if (hideEmpty && !v.comment) return false;
+        if (hideEmpty && !v.hasComment) return false;
         if (agentFilter !== 'ALL' && v.agent !== agentFilter) return false;
         if (scoreFilter === '5' && v.score !== 5) return false;
         if (scoreFilter === '4' && v.score !== 4) return false;
-        if (scoreFilter === 'LOW' && !(v.score >= 1 && v.score <= 3)) return false;
-        if (q) {
-          const hay = `${v.comment} ${v.customer} ${v.agent} ${v.rawAssignee} ${v.date}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+        if (scoreFilter === 'LOW' && v.score > 3) return false;
+        if (search) {
+          const hay = `${v.comment} ${v.customer} ${v.agent} ${v.date}`.toLowerCase();
+          if (!hay.includes(search)) return false;
         }
         return true;
       });
 
-      if (badgeEl) {
-        badgeEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'Comment' : 'Comments'}`;
+      if (badge) {
+        badge.textContent = `${filtered.length} ${filtered.length === 1 ? 'Survey' : 'Surveys'}`;
       }
 
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-stone-500">No CSAT verbatims match the current filters.</div>`;
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-8 text-center text-xs text-stone-500">
+            ${DASHBOARD_DATA.verbatims.length === 0
+              ? 'Waiting for live CSAT verbatim data from DUMP HERE...'
+              : 'No customer verbatims match the selected filters.'}
+          </div>
+        `;
         return;
       }
 
-      listEl.innerHTML = filtered.map(v => {
-        const starsText = v.score > 0 ? `${'★'.repeat(Math.min(5, v.score))}${'☆'.repeat(Math.max(0, 5 - v.score))}` : 'No Rating';
-        const scoreBadgeClass = v.score === 5
+      container.innerHTML = filtered.map(v => {
+        const stars = '★'.repeat(Math.max(0, Math.min(5, v.score))) + '☆'.repeat(Math.max(0, 5 - v.score));
+        const scoreStyle = v.score >= 5
           ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
           : v.score === 4
-          ? 'bg-amber-100 text-amber-800 border-amber-300'
-          : v.score > 0
-          ? 'bg-rose-100 text-rose-800 border-rose-300'
-          : 'bg-stone-200 text-stone-700 border-stone-300';
+            ? 'bg-amber-100 text-amber-800 border-amber-300'
+            : 'bg-rose-100 text-rose-800 border-rose-300';
 
-        const commentHtml = v.comment
-          ? `<p class="text-xs text-stone-800 leading-relaxed whitespace-pre-line">"${escapeHtml(v.comment)}"</p>`
-          : `<p class="text-xs italic text-stone-400">No written comment provided.</p>`;
+        const commentBody = v.hasComment
+          ? `<p class="text-xs text-stone-700 leading-relaxed mt-2.5">“${escapeHtml(v.comment)}”</p>`
+          : `<p class="text-xs italic text-stone-400 mt-2.5">No written comment left by customer.</p>`;
 
         return `
-          <article class="p-4 rounded-xl bg-white border border-stone-200 shadow-sm flex flex-col justify-between gap-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="text-xs font-bold text-stone-900">${escapeHtml(v.agent)}</div>
-                <div class="text-[11px] text-stone-500">${escapeHtml(v.customer)}${v.date ? ` • <span class="mono">${escapeHtml(v.date)}</span>` : ''}</div>
+          <div class="p-4 rounded-xl bg-white border border-stone-200 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded border text-[11px] font-bold mono ${scoreStyle}">${v.score}★ ${stars}</span>
+                  <span class="text-xs font-bold text-stone-900 truncate">${escapeHtml(v.agent)}</span>
+                </div>
+                <span class="mono text-[11px] text-stone-400 shrink-0">${escapeHtml(v.date)}</span>
               </div>
-              <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${scoreBadgeClass}">
-                ${v.score > 0 ? `${v.score}.0 • ${starsText}` : starsText}
-              </span>
+              ${commentBody}
             </div>
-            ${commentHtml}
-          </article>
+            <div class="mt-3 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-500">
+              <span>Customer: <strong class="font-medium text-stone-700">${escapeHtml(v.customer)}</strong></span>
+              <span class="mono text-[10px] text-stone-400">DUMP HERE</span>
+            </div>
+          </div>
         `;
       }).join('');
     }
 
+    function recalculateTeamMetrics() {
+      const m = DASHBOARD_DATA.teamMetrics;
+      const agents = DASHBOARD_DATA.agents;
+
+      const totalIn  = agents.reduce((s, a) => s + a.inbound, 0);
+      const totalOut = agents.reduce((s, a) => s + a.outbound, 0);
+      const totalAll = totalIn + totalOut;
+
+      m.answeredInbound = totalIn;
+      m.connectedOutbound = totalOut;
+      m.totalCalls = totalAll;
+
+      const sumInSec  = agents.reduce((s, a) => s + (timeToSec(a.totalInTime)  || timeToSec(a.inAht) * a.inbound), 0);
+      const sumOutSec = agents.reduce((s, a) => s + (timeToSec(a.totalOutTime) || timeToSec(a.outAht) * a.outbound), 0);
+      const sumAcwSec = agents.reduce((s, a) => s + (timeToSec(a.totalAcwTime) || timeToSec(a.acw) * (a.inbound + a.outbound)), 0);
+
+      m.inboundAht  = totalIn  > 0 ? secToTime(sumInSec / totalIn)   : '00:00:00';
+      m.outboundAht = totalOut > 0 ? secToTime(sumOutSec / totalOut) : '00:00:00';
+      m.avgAcw      = totalAll > 0 ? secToTime(sumAcwSec / totalAll) : '00:00:00';
+
+      m.ringingPickedUp = agents.reduce((s, a) => s + (a.pickedUp || 0), 0);
+      m.ringingMissed   = agents.reduce((s, a) => s + (a.missed || 0), 0);
+    }
+
+    function updateAllBoxes() {
+      const m = DASHBOARD_DATA.teamMetrics;
+
+      document.getElementById('kpiTotalCalls').textContent   = m.totalCalls;
+      document.getElementById('kpiCallsSplit').textContent   = `${m.answeredInbound} In • ${m.connectedOutbound} Out`;
+      document.getElementById('kpiInboundAht').textContent   = m.inboundAht;
+      document.getElementById('kpiOutboundAht').textContent  = m.outboundAht;
+      document.getElementById('kpiAvgAcw').textContent       = m.avgAcw;
+      document.getElementById('kpiTeamCsat').textContent     = m.teamCsat.toFixed(2);
+      document.getElementById('kpiCsatStars').textContent    = `${m.total5Stars}× 5★ • ${m.total4Stars}× 4★`;
+      document.getElementById('kpiTotalSurveys').textContent = m.totalSurveys;
+      document.getElementById('kpiWeeklySplit').textContent  = `W1: ${m.w1Surveys} • W2: ${m.w2Surveys} • W3: ${m.w3Surveys} • W4: ${m.w4Surveys}`;
+
+      const busyShort = m.busyTime.split(':').slice(0, 2).join(':');
+      const offShort  = m.notAvailTime.split(':').slice(0, 2).join(':');
+      document.getElementById('kpiAvailTime').textContent    = m.availTime;
+      document.getElementById('kpiBusyNotAvail').textContent = `Busy: ${busyShort} • Off: ${offShort}`;
+
+      document.getElementById('csatChartSubtitle').textContent = `5-Star vs. 4-Star Survey Counts (Total: ${m.totalSurveys})`;
+      document.getElementById('csatChartBadge').textContent    = `${m.teamCsat.toFixed(2)} Avg`;
+
+      const availSec = timeToSec(m.availTime);
+      const busySec  = timeToSec(m.busyTime);
+      const offSec   = timeToSec(m.notAvailTime);
+      const totalWfSec = availSec + busySec + offSec;
+
+      const availPct = totalWfSec > 0 ? ((availSec / totalWfSec) * 100).toFixed(1) : '0.0';
+      const busyPct  = totalWfSec > 0 ? ((busySec  / totalWfSec) * 100).toFixed(1) : '0.0';
+      const offPct   = totalWfSec > 0 ? ((offSec   / totalWfSec) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('wfAvail').textContent    = `${m.availTime} (${availPct}%)`;
+      document.getElementById('wfBusy').textContent     = `${m.busyTime} (${busyPct}%)`;
+      document.getElementById('wfNotAvail').textContent = `${m.notAvailTime} (${offPct}%)`;
+
+      const totalRings = m.ringingPickedUp + m.ringingMissed;
+      const answerPct  = totalRings > 0 ? ((m.ringingPickedUp / totalRings) * 100).toFixed(1) : '0.0';
+      document.getElementById('wfAnswerRate').textContent = `${answerPct}% (${m.ringingPickedUp} / ${totalRings} Rings)`;
+    }
+
+    let sortKey = 'totalCalls';
+    let sortAsc = false;
+    let volumeChartInstance = null;
+    let ahtChartInstance = null;
+    let csatChartInstance = null;
+
+    function enrichAgents() {
+      DASHBOARD_DATA.agents.forEach(a => {
+        a.totalCalls = a.inbound + a.outbound;
+        a.inAhtSec   = timeToSec(a.inAht);
+        a.outAhtSec  = timeToSec(a.outAht);
+        a.acwSec     = timeToSec(a.acw);
+      });
+    }
+
+    function sortBy(key) {
+      if (sortKey === key) {
+        sortAsc = !sortAsc;
+      } else {
+        sortKey = key;
+        sortAsc = key === 'name';
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const search = document.getElementById('agentSearch').value.toLowerCase().trim();
+      const pod = document.getElementById('podFilter').value;
+
+      let filtered = DASHBOARD_DATA.agents.filter(a => {
+        const matchesSearch = !search || a.name.toLowerCase().includes(search) || a.pod.toLowerCase().includes(search);
+        const matchesPod = pod === 'ALL' || a.pod === pod;
+        return matchesSearch && matchesPod;
+      });
+
+      filtered.sort((a, b) => {
+        let valA = a[sortKey];
+        let valB = b[sortKey];
+        if (typeof valA === 'string') {
+          return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+        return sortAsc ? valA - valB : valB - valA;
+      });
+
+      const tbody = document.getElementById('scorecardBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="14" class="py-8 px-4 text-center text-stone-500">
+              ${DASHBOARD_DATA.agents.length === 0 ? 'Waiting for live Google Sheets data...' : 'No agents match the active filter.'}
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = filtered.map(a => {
+          const csatBadge = a.csatAvg >= 4.95
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            : 'bg-amber-100 text-amber-800 border-amber-300';
+          return `
+            <tr class="hover:bg-stone-50 transition">
+              <td class="py-2.5 px-4 font-semibold text-stone-900 flex items-center gap-2">
+                <span class="px-1.5 py-0.5 text-[10px] mono rounded bg-stone-200 text-stone-700 border border-stone-300">${a.pod}</span>
+                <span>${a.name}</span>
+              </td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.inbound}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.outbound}</td>
+              <td class="py-2.5 px-3 text-right mono font-bold text-stone-900">${a.totalCalls}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.inAht}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.outAht}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-700">${a.acw}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400 border-l border-stone-200">${a.s1}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400">${a.s2}</td>
+              <td class="py-2.5 px-2 text-center mono text-stone-400">${a.s3}</td>
+              <td class="py-2.5 px-2 text-center mono ${a.s4 > 0 ? 'text-amber-700 font-bold' : 'text-stone-400'}">${a.s4}</td>
+              <td class="py-2.5 px-2 text-center mono text-emerald-700 font-semibold">${a.s5}</td>
+              <td class="py-2.5 px-3 text-right mono text-stone-800">${a.surveys}</td>
+              <td class="py-2.5 px-4 text-right">
+                <span class="mono px-2 py-0.5 rounded border text-[11px] font-bold ${csatBadge}">${a.csatAvg.toFixed(2)}</span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const totIn  = filtered.reduce((s, a) => s + a.inbound, 0);
+      const totOut = filtered.reduce((s, a) => s + a.outbound, 0);
+      const totAll = totIn + totOut;
+
+      const sumInSec  = filtered.reduce((s, a) => s + (timeToSec(a.totalInTime)  || timeToSec(a.inAht) * a.inbound), 0);
+      const sumOutSec = filtered.reduce((s, a) => s + (timeToSec(a.totalOutTime) || timeToSec(a.outAht) * a.outbound), 0);
+      const sumAcwSec = filtered.reduce((s, a) => s + (timeToSec(a.totalAcwTime) || timeToSec(a.acw) * (a.inbound + a.outbound)), 0);
+
+      const footInAht  = totIn  > 0 ? secToTime(sumInSec / totIn)   : '00:00:00';
+      const footOutAht = totOut > 0 ? secToTime(sumOutSec / totOut) : '00:00:00';
+      const footAcw    = totAll > 0 ? secToTime(sumAcwSec / totAll) : '00:00:00';
+
+      const totS1  = filtered.reduce((s, a) => s + a.s1, 0);
+      const totS2  = filtered.reduce((s, a) => s + a.s2, 0);
+      const totS3  = filtered.reduce((s, a) => s + a.s3, 0);
+      const totS4  = filtered.reduce((s, a) => s + a.s4, 0);
+      const totS5  = filtered.reduce((s, a) => s + a.s5, 0);
+      const starSum = totS1 + totS2 + totS3 + totS4 + totS5;
+      const surveySum = filtered.reduce((s, a) => s + a.surveys, 0);
+      const totSurveys = starSum > 0 ? starSum : surveySum;
+      const weightedCsat = totSurveys > 0
+        ? ((totS1*1 + totS2*2 + totS3*3 + totS4*4 + totS5*5) / totSurveys).toFixed(2)
+        : '0.00';
+
+      document.getElementById('scorecardFoot').innerHTML = `
+        <tr>
+          <td class="py-3 px-4 text-stone-900">TEAM TOTAL / WEIGHTED AVG (${filtered.length} Agents)</td>
+          <td class="py-3 px-3 text-right mono">${totIn}</td>
+          <td class="py-3 px-3 text-right mono">${totOut}</td>
+          <td class="py-3 px-3 text-right mono text-stone-900">${totAll}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700">${footInAht}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700">${footOutAht}</td>
+          <td class="py-3 px-3 text-right mono text-stone-700">${footAcw}</td>
+          <td class="py-3 px-2 text-center mono border-l border-stone-200">${totS1}</td>
+          <td class="py-3 px-2 text-center mono">${totS2}</td>
+          <td class="py-3 px-2 text-center mono">${totS3}</td>
+          <td class="py-3 px-2 text-center mono text-amber-700">${totS4}</td>
+          <td class="py-3 px-2 text-center mono text-emerald-700">${totS5}</td>
+          <td class="py-3 px-3 text-right mono">${totSurveys}</td>
+          <td class="py-3 px-4 text-right mono text-emerald-700">${weightedCsat}</td>
+        </tr>
+      `;
+    }
+
     function renderCharts() {
       const dark = isDarkMode();
-      const sortedByCalls = [...DASHBOARD_DATA.agents].sort((a, b) => (b.totalCalls || (b.inbound + b.outbound)) - (a.totalCalls || (a.inbound + a.outbound)));
-      const labels = sortedByCalls.map(a => a.name);
-
       const gridColor = dark ? '#2e2d27' : '#e7e5e4';
-      const tickColor = dark ? '#a8a29e' : '#57534e';
-      const doughnutBorder = dark ? '#1c1c18' : '#ffffff';
+      const tickColor = dark ? '#a8a29e' : '#78716c';
+      const sortedByCalls = [...DASHBOARD_DATA.agents].sort((a, b) => b.totalCalls - a.totalCalls);
+      const labels = sortedByCalls.map(a => {
+        const parts = a.name.split(' ');
+        return `${parts[0]} ${parts[parts.length - 1]}`;
+      });
 
-      if (charts.volume) charts.volume.destroy();
-      charts.volume = new Chart(document.getElementById('volumeChart'), {
+      if (volumeChartInstance) volumeChartInstance.destroy();
+      volumeChartInstance = new Chart(document.getElementById('volumeChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Inbound', data: sortedByCalls.map(a => a.inbound), backgroundColor: dark ? '#d6d3d1' : '#57534e', borderRadius: 4 },
+            { label: 'Inbound', data: sortedByCalls.map(a => a.inbound), backgroundColor: dark ? '#d6d3d1' : '#78716c', borderRadius: 4 },
             { label: 'Outbound', data: sortedByCalls.map(a => a.outbound), backgroundColor: dark ? '#57534e' : '#d6d3d1', borderRadius: 4 }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+          plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } } } },
           scales: {
-            x: { stacked: true, ticks: { color: tickColor, font: { size: 10 }, maxRotation: 45, minRotation: 35 }, grid: { display: false } },
-            y: { stacked: true, ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } }
+            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 }, color: tickColor } },
+            y: { stacked: true, grid: { color: gridColor }, ticks: { font: { size: 10 }, color: tickColor } }
           }
         }
       });
 
-      if (charts.aht) charts.aht.destroy();
-      charts.aht = new Chart(document.getElementById('ahtChart'), {
+      if (ahtChartInstance) ahtChartInstance.destroy();
+      ahtChartInstance = new Chart(document.getElementById('ahtChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Inbound AHT (min)', data: sortedByCalls.map(a => Number((timeToSec(a.inAht) / 60).toFixed(2))), backgroundColor: dark ? '#e7e5e0' : '#44403c', borderRadius: 3 },
-            { label: 'Outbound AHT (min)', data: sortedByCalls.map(a => Number((timeToSec(a.outAht) / 60).toFixed(2))), backgroundColor: dark ? '#a8a29e' : '#a8a29e', borderRadius: 3 },
-            { label: 'Avg ACW (min)', data: sortedByCalls.map(a => Number((timeToSec(a.acw) / 60).toFixed(2))), backgroundColor: dark ? '#57534e' : '#e7e5e4', borderRadius: 3 }
+            { label: 'Inbound AHT (min)', data: sortedByCalls.map(a => (a.inAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#e7e5e0' : '#57534e', borderRadius: 4 },
+            { label: 'Outbound AHT (min)', data: sortedByCalls.map(a => (a.outAhtSec / 60).toFixed(1)), backgroundColor: dark ? '#a8a29e' : '#a8a29e', borderRadius: 4 },
+            { label: 'Avg ACW (min)', data: sortedByCalls.map(a => (a.acwSec / 60).toFixed(1)), backgroundColor: dark ? '#57534e' : '#e7e5e4', borderRadius: 4 }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+          plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } } } },
           scales: {
-            x: { ticks: { color: tickColor, font: { size: 10 }, maxRotation: 45, minRotation: 35 }, grid: { display: false } },
-            y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } }
+            x: { grid: { display: false }, ticks: { font: { size: 10 }, color: tickColor } },
+            y: { grid: { color: gridColor }, ticks: { font: { size: 10 }, color: tickColor } }
           }
         }
       });
 
       const m = DASHBOARD_DATA.teamMetrics;
-      if (charts.csat) charts.csat.destroy();
-      charts.csat = new Chart(document.getElementById('csatChart'), {
+      if (csatChartInstance) csatChartInstance.destroy();
+      csatChartInstance = new Chart(document.getElementById('csatChart'), {
         type: 'doughnut',
         data: {
           labels: ['1 Star', '2 Stars', '3 Stars', '4 Stars', '5 Stars'],
           datasets: [{
             data: [m.total1Stars, m.total2Stars, m.total3Stars, m.total4Stars, m.total5Stars],
-            backgroundColor: ['#e11d48', '#ea580c', '#d97706', '#f59e0b', '#059669'],
-            borderColor: doughnutBorder,
-            borderWidth: 2
+            backgroundColor: ['#e7e5e4', '#d6d3d1', '#a8a29e', '#f59e0b', '#059669'],
+            borderWidth: 0
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '62%',
-          plugins: {
-            legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, padding: 14, font: { size: 11 } } }
-          }
+          plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } } } },
+          cutout: '65%'
         }
       });
     }
 
-    let countdownSec = 300;
-    setInterval(() => {
-      countdownSec--;
-      if (countdownSec <= 0) {
-        countdownSec = 300;
+    let secondsRemaining = 300;
+    function updateCountdown() {
+      const minutes = Math.floor(secondsRemaining / 60);
+      const seconds = secondsRemaining % 60;
+      const timerEl = document.getElementById('countdownTimer');
+      if (timerEl) {
+        timerEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+      }
+      if (secondsRemaining > 0) {
+        secondsRemaining--;
+      } else {
+        secondsRemaining = 300;
         syncAllData();
       }
-      const mins = Math.floor(countdownSec / 60);
-      const secs = countdownSec % 60;
-      document.getElementById('countdownTimer').textContent =
-        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    }, 1000);
+    }
+    setInterval(updateCountdown, 1000);
 
-    refreshDashboardUI();
-    syncAllData();
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTable();
+      renderVerbatims();
+      renderCharts();
+      syncAllData();
+    });
   </script>
 </body>
 </html>
